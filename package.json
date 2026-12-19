@@ -1,0 +1,12 @@
+{
+  "name":"ridge-rivals",
+  "version":"0.1.0",
+  "private":true,
+  "type":"module",
+  "scripts":{
+    "build":"esbuild app/main.mjs --bundle --minify --format=esm --outfile=docs/game.js",
+    "test":"node --test tests/*.test.mjs"
+  },
+  "dependencies":{"three":"0.180.0"},
+  "devDependencies":{"esbuild":"0.28.1"}
+}
