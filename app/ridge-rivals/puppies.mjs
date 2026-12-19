@@ -1,146 +1,310 @@
 import * as T from 'three';
-import {canvasTexture, group, mesh, rng, shapes} from './shapes.mjs';
+import {canvasTexture,group,mesh,rng,shapes} from './shapes.mjs';
+import {mix,smooth} from './race.mjs';
 
-const cream=0xfff7e4, milk=0xfffcf3, dark=0x201923;
+const cream=new T.Color(0xfff8e7),milk=new T.Color(0xfffdf6),peach=new T.Color(0xf7c08c);
+const eyeShadow=new T.Color(0x683d2c),mink=new T.Color(0x683d2c);
 const style={
-  Shuki:{coat:0xedb273,collar:0x0067ff,blaze:.045,phase:0},
-  Taco:{coat:0xe9a85f,collar:0xf9182b,blaze:.011,phase:2.4}
+  Shuki:{coat:0xf1b56b,collar:0x085dff,blaze:.031,phase:0,yaw:.91},
+  Taco:{coat:0xe69a48,collar:0xff1733,blaze:.011,phase:2.4,yaw:-.44}
 };
 
-// Project a hand-built coat pattern onto the skull. Short strokes follow the
-// muzzle out toward each cheek, with softer pale guard hairs above both eyes.
-function fur({coat,blaze,phase}) {
-  const rand=rng(817+phase),tan=new T.Color(coat),white=new T.Color(cream);
-  const brown=new T.Color(0x543930),tone=new T.Color();
-  const fade=x=>{const v=Math.min(1,Math.max(0,x));return v*v*(3-2*v);};
+// Horizontal profiles describe the full silhouette from the white bib
+// through the nape and haunches. Interpolate between them for soft contours.
+function section(rows,t){
+  const n=rows.length-1,i=Math.min(n-1,Math.floor(t*n)),f=t*n-i;
+  return rows[i].map((b,k)=>{
+    const a=rows[Math.max(i-1,0)][k],c=rows[i+1][k],d=rows[Math.min(i+2,n)][k];
+    return b+.5*f*(c-a+f*(2*a-5*b+4*c-d+f*(3*(b-c)+d-a)));
+  });
+}
+
+function coatGrain(){
+  const random=rng(5912);
   return canvasTexture(512,512,c=>{
-    c.fillStyle='#'+tan.getHexString();c.fillRect(0,0,512,512);
-    c.lineCap='round';
-    for(let i=0;i<48000;i++) {
-      const x=rand()-.5,y=rand()-.5;
-      const u=Math.abs(x),eye=(u-.197)**2/.0082+(y-.02)**2/.0137;
-      const cheek=fade((-.076-y+.035*Math.sin(18*u))/.079);
-      const bridge=blaze*2*(.96+.3*Math.sin(17*y))+.19*fade((.095-y)/.215);
-      const stripe=fade((bridge-u+.009)/.025)*fade((.393-y)/.118);
-      tone.copy(tan).lerp(white,Math.max(cheek,stripe));
-      tone.lerp(white,Math.exp(-((u-.184)**2/.012+(y-.147)**2/.005))*.52);
-      tone.lerp(brown,fade(1.56-eye)*.91);
-      tone.multiplyScalar(.77+rand()*.38);
-      const tilt=x*1.2+(rand()-.5)*.24;
-      c.strokeStyle='#'+tone.getHexString();
-      c.lineWidth=1.5+rand()*2.1;
-      c.beginPath();
-      c.moveTo(256+x*512,256-y*512);
-      c.lineTo(256+x*512+tilt*21,256-y*512-(y+.036)*29);
-      c.stroke();
+    c.fillStyle='#f1f1f1';c.fillRect(0,0,512,512);
+    for(let i=0;i<37000;i++){
+      const x=random()*512,y=random()*512;
+      c.strokeStyle=i%3?'#ffffffaa':'#9c80602a';
+      c.lineWidth=.28+random()*.78;
+      const tilt=Math.sin((x-256)*Math.PI/256)*2.7+random()*3-1.5;
+      c.beginPath();c.moveTo(x,y);c.lineTo(x+tilt,y+5+random()*10);c.stroke();
     }
   });
 }
 
-// Rounded upright ears taper into a slightly cupped pink inner surface.
-function ear(head,side,coat) {
-  const pivot=group(head,side*.126,.065,-.025);
-  const geometry=new T.SphereGeometry(1,28,20);
-  const p=geometry.attributes.position,color=new Float32Array(p.count*3);
-  const tan=new T.Color(coat),rim=new T.Color(0xffdbad),rose=new T.Color(0xcf7d72),c=new T.Color();
-  for(let i=0;i<p.count;i++) {
-    const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
-    const inset=Math.max(0,z-.58);
-    p.setXYZ(i,.111*x*(1-y*.22),.118+y*.181,z*.067-inset*.123);
-    c.copy(tan).lerp(rim,Math.min(1,Math.max(0,(z-.22)*2.7)));
-    c.lerp(rose,Math.min(1,inset*4.4)*(.75-y*.24));
-    c.toArray(color,i*3);
+// Smooth profile skins follow each articulated part. Fur stays on the
+// surface so it remains stable in wide shots and close-ups.
+function skin(parent,mat,rows,paint,detail=32){
+  const p=[],uv=[],cols=[],idx=[],n=detail,m=(rows.length-1)*3;
+  const random=rng(7925+detail),tint=new T.Color();
+  for(let j=0;j<=m;j++) {
+    const row=section(rows,j/m);
+    const [y,w,back,front]=row;
+    for(let i=0;i<=n;i++){
+      const a=(i/n-.5)*Math.PI*2,u=Math.sin(a),f=Math.cos(a);
+      const point=[w*u,y,mix(back,front,(1+f)*.5)];
+      paint(tint,point,row,u,f,j/m);
+      p.push(...point);uv.push(i/n,j/m);
+      tint.multiplyScalar(.99+random()*.045).toArray(cols,cols.length);
+      if(i<n&&j<m) {
+        const k=j*(n+1)+i;
+        idx.push(k,k+1,k+n+1,k+1,k+n+2,k+n+1);
+      }
+    }
   }
-  geometry.setAttribute('color',new T.BufferAttribute(color,3));
-  geometry.computeVertexNormals();
-  const part=mesh(pivot,geometry,new T.MeshStandardMaterial({vertexColors:true,roughness:.91}));
-  part.castShadow=part.receiveShadow=true;
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(p,3));
+  geo.setAttribute('color',new T.Float32BufferAttribute(cols,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  geo.setIndex(idx);geo.computeVertexNormals();
+  const surface=mesh(parent,geo,mat);surface.castShadow=surface.receiveShadow=true;
+  return surface;
+}
+
+function ears(head,d,tan,mat) {
+  const pivot=group(head,d*.107,.068,-.047);
+  const inner=new T.Color(0xbb7166),light=new T.Color(0xffdfbf);
+  skin(pivot,mat,[
+    [-.057,.025,-.03,.03],[-.01,.074,-.052,.046],[.044,.088,-.058,.047],
+    [.099,.077,-.046,.043],[.173,.054,-.034,.033],[.213,.033,-.021,.023],
+    [.23,.018,-.012,.012],[.237,.001,-.001,.001]
+  ],(c,p,row,u,f,t)=>{
+    const opening=smooth((f-.36)*2.1)*smooth((t-.11)*6)*smooth((.87-t)*5.5);
+    p[2]-=opening*.048*(1-t*.46);
+    p[0]+=d*.046*t;
+    c.copy(tan).lerp(light,smooth((f-.12)*3)*smooth((.96-t)*7))
+      .lerp(inner,opening*(1-t*.32));
+  },40);
   return pivot;
 }
 
+// A softly tapered snout and brow form one surface. The eyes and smile
+// follow the same shape so the edges stay tucked into the coat in profile.
+const faceRows=[
+  [-.162,.002,-.01,.023,.01,.052],[-.146,.055,-.071,.093,.052,.054],
+  [-.128,.096,-.115,.116,.088,.059],[-.11,.11,-.131,.126,.104,.063],
+  [-.084,.133,-.149,.133,.127,.066],[-.05,.149,-.15,.14,.118,.058],
+  [-.014,.159,-.151,.142,.048,.049],[.015,.158,-.151,.144,.017,.044],
+  [.052,.153,-.148,.143,.003,.04],[.089,.141,-.127,.137,0,.04],
+  [.126,.114,-.1,.113,0,.04],[.151,.08,-.065,.084,0,.04],
+  [.165,.044,-.033,.053,0,.04],[.171,.001,.009,.011,0,.04]
+];
+function profileZ(x,row,f) {
+  const y=row[0],brow=Math.exp(-(((x-.071)/.036)**2+((y-.046)/.018)**2));
+  const socket=Math.exp(-(((x-.071)/.031)**2+((y-.014)/.023)**2));
+  const relief=row[4]*Math.exp(-.5*(x/row[5])**2)+.009*brow-.006*socket;
+  return mix(row[2],row[3],(1+f)*.5)+Math.max(0,f)*relief;
+}
+
+function faceZ(x,y) {
+  let lo=0,hi=1,row;
+  for(let k=0;k<12;k++){
+    const t=(lo+hi)*.5;
+    row=section(faceRows,t);
+    if(row[0]<y)lo=t;
+    else hi=t;
+  }
+  return profileZ(x,row,Math.sqrt(Math.max(0,1-(x/row[1])**2)));
+}
+function faceGeometry(head,k,tan,mat) {
+  skin(head,mat,faceRows,(c,p,row,u,f)=>{
+    const x=Math.abs(p[0]),y=p[1];
+    const mask=smooth(f*2),brow=Math.exp(-(((x-.074)/.037)**2+((y-.056)/.023)**2));
+    const eye=((x-.072)/.046)**2+((y-.012)/.032)**2;
+    const cheek=smooth((-.031-y+.019*Math.cos(24*x))/.044);
+    const blaze=k.blaze*(1-.36*smooth((y-.06)/.081))+.072*smooth((.019-y)/.078);
+    const softness=.014+.022*smooth((.013-y)/.034);
+    const stripe=smooth((blaze-x)/softness+.5);
+    c.copy(tan).lerp(peach,.12+.22*Math.abs(u));
+    c.lerp(milk,Math.max(cheek,stripe*mask)).lerp(cream,brow*.73*mask);
+    c.lerp(eyeShadow,mask*smooth((1.6-eye)*.67)*.68);
+    p[2]=profileZ(x,row,f);
+  },112);
+}
+
+// Two curved lids meet at tapered inner and outer corners. Their blink
+// morph closes against the cheek instead of shrinking a protruding eyeball.
+function eye(head,d,mat) {
+  const pos=[],closed=[],colors=[],indices=[],n=36,m=22;
+  const iris=new T.Color(0x533325),black=new T.Color(0x090910),tint=new T.Color();
+  const lid=new T.Color(0x311e19),glint=new T.Color(0xfffdf4);
+  for(let j=0;j<=m;j++){
+    const v=j/m;
+    for(let i=0;i<=n;i++){
+      const u=i/n*2-1;
+      const x=.072+d*u*.027;
+      const arch=Math.pow(Math.max(0,1-u*u),.77);
+      const base=.015+d*u*.004;
+      const y=base+arch*mix(-.014,.019,v);
+      const bulge=arch*Math.sin(v*Math.PI);
+      const shut=base+.004*arch+(v-.5)*.003*arch;
+      pos.push(d*x,y,faceZ(x,y)+.0016+.007*bulge);
+      closed.push(d*x,shut,faceZ(x,shut)+.0018);
+      const r=Math.hypot(u*.024,y-.017);
+      const edge=Math.min(v,1-v)*arch;
+      tint.copy(black).lerp(iris,smooth((r-.008)/.005)*smooth((.022-r)/.005)*(.84-.46*v));
+      tint.lerp(lid,smooth((.085-edge)/.066));
+      const highlight=(a,b,r)=>smooth(1.25-Math.hypot(u*.027-a,y-b)/r);
+      tint.lerp(glint,Math.max(highlight(-.006,.022,.0045),highlight(.004,.012,.0024)*.46));
+      tint.toArray(colors,colors.length);
+      if(i<n&&j<m){
+        const a=j*(n+1)+i;
+        indices.push(a,a+1,a+n+1,a+1,a+n+2,a+n+1);
+      }
+    }
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  g.setIndex(indices);g.computeVertexNormals();
+  g.morphAttributes.position=[new T.Float32BufferAttribute(closed,3)];
+  return mesh(head,g,mat);
+}
+
+// Blend the light over adjoining shoulder and haunch surfaces, keeping
+// a separate set of pivots available for small paw and wrist movements.
+function shoulders(surface,offset) {
+  const {position,normal}=surface.geometry.attributes;
+  const n=new T.Vector3(),p=new T.Vector3(),joint=new T.Vector3();
+  for(let i=0;i<position.count;i++){
+    p.fromBufferAttribute(position,i);
+    if(offset)p.add(offset);
+    const {x,y,z}=p,d=Math.sign(x);
+    const front=z>-.22;
+    const uz=z-(front?.027:-.421);
+    const dist=Math.hypot((Math.abs(x)-.087)/.102,uz/(front?.114:.14));
+    const weight=smooth((1.17-dist)/.52)*smooth((y-.081)/.045)*smooth((.264-y)/.057);
+    if(!weight)continue;
+    n.fromBufferAttribute(normal,i);
+    joint.set(x-d*.057,(y-.213)*.51,uz*.79+(front?.031:-.018)).normalize();
+    n.lerp(joint,weight).normalize();
+    normal.setXYZ(i,n.x,n.y,n.z);
+  }
+}
+
 export function puppy(scene,shuki) {
-  const k=shuki?style.Shuki:style.Taco;
+  const k=shuki?style.Shuki:style.Taco,coat=new T.Color(k.coat);
   const {ball,tube,ring,bake}=shapes();
-  const root=group(scene),head=group(root,0,.512,.118),eyes=group(head,0,.017,0);
-  const tongue=group(head,0,-.104,.199),ears=[],feet=[];
-  // The long barrel and low-set legs are independent from the head pivot.
-  ball(root,k.coat,0,.22,-.122,.198,.19,.316);
-  ball(root,cream,0,.219,.076,.193,.195,.154);
-  for(const side of [-1,1]) {
-    ball(root,k.coat,side*.116,.179,-.244,.091,.132,.126);
-    ball(root,cream,side*.121,.091,-.209,.072,.089,.081);
-    ball(root,cream,side*.125,.039,-.166,.073,.043,.098);
-    const foot=group(root,side*.115,.198,.118);
-    feet.push(foot);
-    ball(foot,cream,0,-.069,0,.062,.114,.068);
-    ball(foot,cream,0,-.157,.025,.072,.043,.09);
-    for(let j=-1;j<=1;j++) ball(foot,milk,j*.038,-.166,.079,.026,.032,.051);
-    bake(foot);
-    for(let i=0;i<4;i++) {
-      const tuft=ball(root,i%2?cream:milk,side*(.123-i*.033),.205-i*.008,.158+i*.014,.055,.096,.034);
-      tuft.rotation.z=-side*(.61-i*.12);
+  const root=group(scene),chest=group(root,0,0,.087),body=group(chest),head=group(chest,0,.516,.048);
+  const tongue=group(head,0,-.109,.236),tail=group(body,0,.248,-.552);
+  const fur=new T.MeshStandardMaterial({map:coatGrain(),vertexColors:true,roughness:.96,side:T.DoubleSide});
+  const shiny=new T.MeshStandardMaterial({vertexColors:true,roughness:.47});
+  const iris=new T.MeshStandardMaterial({vertexColors:true,roughness:.68});
+  body.rotation.y=k.yaw;
+  root.rotation.x=-.124;
+  const ear=[],eyes=[],feet=[];
+  // One continuous skin wraps the back and white ruff. As the spine
+  // curves into the neck, the cross sections align with the collar.
+  const torso=skin(body,fur,[
+    [.089,.002,-.21,-.206],[.105,.084,-.45,-.012],[.129,.121,-.504,.076],
+    [.162,.147,-.543,.139],[.214,.167,-.579,.181],[.276,.171,-.562,.192],
+    [.302,.158,-.513,.183],[.315,.153,-.44,.177],[.321,.15,-.31,.174],
+    [.332,.148,-.165,.171],[.351,.141,-.121,.165],[.387,.132,-.106,.144],
+    [.42,.121,-.094,.137],[.466,.081,-.071,.125],[.48,.003,-.002,.002]
+  ],(c,p,row,u)=>{
+    const [,y,z]=p;
+    const rounded=smooth((.35-y)/.05);
+    p[0]=row[1]*Math.sign(u)*Math.abs(u)**(1-.28*rounded);
+    const ruff=smooth((z+.156+.034*Math.sin(p[0]*26))/.094);
+    c.copy(coat).lerp(milk,Math.max(ruff,smooth((.216-y)/.088)));
+    const shift=.026*smooth((y-.12)/.19)*smooth((z+.315)/.196);
+    p[0]-=shift*Math.sin(k.yaw);
+    p[2]+=shift*(Math.cos(k.yaw)-1);
+    c.multiplyScalar(1-.14*smooth((y-.325)/.066));
+  },72);
+  shoulders(torso);
+  // Rounded collar band follows the taper of the neck with warm brass trim.
+  const webbing=new T.Color(k.collar);
+  skin(chest,fur,[
+    [.324,.147,-.133,.167],[.328,.154,-.138,.177],[.334,.155,-.139,.179],
+    [.344,.153,-.136,.176],[.349,.15,-.131,.169],[.35,.14,-.125,.162]
+  ],(c,p)=>{
+    c.copy(webbing).multiplyScalar(p[1]>.327&&p[1]<.348?1.2:.82);
+    p[1]-=.011*smooth(p[2]/.17);
+  },56);
+  ring(chest,0xf1b74b,0,.305,.188,.012,.0034,18);
+  ball(chest,0xf8b630,0,.278,.197,.024,.027,.008);
+  ball(chest,0x9e5816,0,.273,.205,.01,.009,.003);
+  for(const d of [-1,0,1]) ball(chest,0x9e5816,d*.009,.284-(d?.003:0),.205,.003,.004,.003);
+  bake(chest);
+  ball(tail,k.coat,0,.012,-.039,.058,.059,.079);
+  ball(tail,0xffebc6,0,.024,-.088,.046,.043,.045);
+  bake(tail);
+  for(const d of [-1,1]){
+    for(const front of [true,false]){
+      const leg=group(body,d*.087,.18,front?.027:-.421);
+      if(front)feet.push(leg);
+      const limb=skin(leg,fur,[
+        [-.192,0,.016,.016],[-.189,.03,-.024,.067],[-.18,.048,-.04,.085],
+        [-.165,.055,-.046,.092],[-.15,.051,-.045,.086],[-.137,.043,-.042,.065],
+        [-.117,.039,-.04,.045],[-.093,.04,-.043,.042],[-.05,.053,front?-.054:-.098,.06],
+        [.015,.057,front?-.076:-.111,.063],[.074,.053,-.071,.051],[.113,.003,-.005,.005]
+      ],(c,p,row,u,f)=>{
+        c.copy(milk).lerp(coat,smooth((p[1]+.067)/.076)*(front?0:.94));
+        // Round the three toe lobes as a continuous part of each paw.
+        const pad=smooth((f-.22)/.5)*smooth((-.118-p[1])/.032)*smooth((p[1]+.192)/.014);
+        const crease=Math.exp(-(((Math.abs(u)-.366)/.13)**2))*pad;
+        p[2]+=.006*pad-.009*crease;
+        p[1]+=.003*pad-.004*crease;
+        c.multiplyScalar(1-.28*crease);
+      },44);
+      shoulders(limb,leg.position);
+    }
+    ear.push(ears(head,d,coat,fur));
+    eyes.push(eye(head,d,iris));
+  }
+  faceGeometry(head,k,coat,fur);
+  const nose=group(head,0,-.063,.25);
+  skin(nose,shiny,[
+    [-.026,.004,.006,.019],[-.021,.014,-.007,.025],[-.012,.029,-.013,.031],
+    [.004,.037,-.016,.032],[.015,.033,-.013,.024],[.022,.022,-.007,.021],[.023,.002,.002,.01]
+  ],(c,p)=>c.set(0x151519).lerp(mink,smooth((p[1]-.011)/.03)*.23),32);
+  for(const d of [-1,1]) {
+    ball(nose,0x050407,d*.021,-.002,.028,.009,.005,.004).rotation.z=d*.48;
+    for(let j=0;j<4;j++){
+      const x=.041+.01*(j%2),y=-.071-Math.floor(j/2)*.009;
+      ball(head,0xb49983,d*x,y,faceZ(x,y),.0016,.0016,.0016);
     }
   }
-  ball(root,k.collar,0,.323,.099,.204,.045,.191);
-  ring(root,0xe39a31,0,.286,.284,.022,.006,16);
-  ball(root,0xffc444,0,.244,.288,.04,.042,.01);
-  ball(root,0xb68125,0,.237,.298,.014,.013,.003);
-  for(const side of [-1,0,1]) ball(root,0xb68125,side*.013,.252-(side? .003:0),.298,.005,.006,.003);
-  bake(root);
-
-  const skull=new T.SphereGeometry(1,46,32),p=skull.attributes.position,uv=skull.attributes.uv;
-  for(let i=0;i<p.count;i++) {
-    const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
-    p.setXYZ(i,x*.222*(1+.076*Math.sin(-y*3)),.01+y*.189,z*.18);
-    uv.setXY(i,.5+p.getX(i)*2,.5+p.getY(i)*2);
+  bake(nose);
+  // A curved mouth stays flush with both sides of the muzzle.
+  const lips=[],indices=[];
+  for(let i=0;i<=48;i++){
+    const t=i/24-1,x=.086*t,q=Math.abs(t);
+    const middle=-.107+.022*q*q*q-.002*Math.sin(q*4);
+    const open=(shuki?.002:.00145)+(shuki?.012:.001)*smooth((.77-q)/.55);
+    for(const sign of [-1,1]){
+      const y=middle+sign*open;
+      lips.push(x,y,faceZ(Math.abs(x),y)+.002);
+    }
+    if(i>0)indices.push(2*i-2,2*i,2*i-1,2*i-1,2*i,2*i+1);
   }
-  skull.computeVertexNormals();
-  const face=mesh(head,skull,new T.MeshStandardMaterial({map:fur(k),roughness:.94}));
-  face.castShadow=face.receiveShadow=true;
-
-  ball(head,cream,0,-.104,.108,.134,.067,.09);
-  ball(head,0x532434,0,-.096,.17,.103,.044,.041);
-  ball(tongue,0xf45f77,0,-.024,.006,.042,.057,.021);
-  tube(tongue,0xbc4155,[0,-.005,.026],[0,-.052,.024],.0025);
+  const mouth=new T.BufferGeometry();
+  mouth.setAttribute('position',new T.Float32BufferAttribute(lips,3));
+  mouth.setIndex(indices);mouth.computeVertexNormals();
+  mesh(head,mouth,new T.MeshStandardMaterial({color:shuki?0x341b1e:0x684033}));
+  bake(head);
+  ball(tongue,0xef7985,0,-.019,.003,.024,.031,.011);
+  tube(tongue,0xba5265,[0,-.003,.014],[0,-.037,.014],.0012);
   bake(tongue);
-  ball(head,milk,0,-.013,.158,.051,.079,.059).rotation.x=-.62;
-  for(const s of [-1,1]) {
-    ears.push(ear(head,s,k.coat));
-    for(let j=0;j<3;j++){
-      const puff=ball(head,cream,s*(.158-j*.023),-.068-j*.024,.054-j*.006,.064,.041,.067);
-      puff.rotation.z=s*(.29+j*.087);
-    }
-    // Dark limbal rings and two small specular highlights read at chase scale.
-    ball(eyes,0x2c1a1b,s*.096,0,.157,.039,.045,.019);
-    ball(eyes,0x704130,s*.094,-.002,.165,.032,.037,.018);
-    ball(eyes,0x130f18,s*.093,.003,.17,.026,.032,.019);
-    ball(eyes,0xffffff,s*.093-.01,.016,.188,.009,.01,.004);
-    ball(eyes,0xfff3c7,s*.093+.012,-.013,.187,.004,.004,.003);
-    ball(head,milk,s*.045,-.061,.177,.073,.055,.063);
-    for(let i=0;i<3;i++) {
-      const d=i===1?.083:.067;
-      ball(head,0xc6aa91,s*d,-.055-i*.009,.235-(i===1?.007:0),.003,.003,.003);
-    }
-  }
-  ball(head,dark,0,-.042,.24,.053,.037,.033);
-  for(const s of [-1,1]) ball(head,0x08070c,s*.022,-.046,.269,.013,.009,.005).rotation.z=s*.35;
-  ball(head,0x765665,-.008,-.022,.265,.021,.005,.004);
-  tube(head,dark,[0,-.07,.237],[0,-.09,.221],.004);
-  bake(head);bake(eyes);
   return {root,pose(t) {
-    const f=t+k.phase,breath=Math.sin(f*4.3),sniff=Math.sin(f*7.9);
-    const tilt=Math.sin(f*1.71)*.094+.095*Math.sin(f*.95+.68);
-    const blink=Math.max(0,1-Math.abs(((t+1+k.phase)%(shuki?4.3:3.74))-.3)/.092);
-    eyes.scale.y=1-blink*.95;
-    head.rotation.set(-.072+.033*sniff,Math.cos(f*1.27)*.19+(shuki?.054:-.054),tilt);
-    head.position.y=.515+.006*breath+.003*sniff;
-    tongue.rotation.x=-.25+.13*sniff;
-    tongue.scale.y=.88+sniff*.12;
+    const f=t+k.phase,breath=Math.sin(f*3.44),sniff=Math.sin(f*7.75);
+    const interest=smooth((Math.sin(f*.87)-.48)/.5);
+    const tilt=(shuki?1:-1)*(.12*interest+.033*Math.cos(2.3*f));
+    const blink=Math.max(0,1-Math.abs(((f+1.27)%(shuki?4.3:3.74))-.32)/.088);
+    head.rotation.set(.118+.043*sniff,Math.sin(f*1.24)*.16+(shuki?.24:-.2),tilt);
+    head.position.y=.506+.004*breath+.004*sniff;
+    tongue.rotation.x=-.2+.095*sniff;
+    tongue.scale.y=shuki?.83+sniff*.091+.12*interest:.1+interest*.49;
+    tongue.visible=tongue.scale.y>.42;
+    tail.rotation.y=.67*Math.sin(f*10)*(interest+.42);
     for(let i=0;i<2;i++) {
-      const s=i?1:-1;
-      const twitch=Math.max(0,Math.sin(f*1.1+i*1.7))**14;
-      ears[i].rotation.set(-.072+twitch*.22,-s*.19,-s*(.444+.021*breath+.16*twitch));
-      feet[i].rotation.x=(!shuki&&i===1?-.16:0)-.29*Math.max(0,Math.sin(.89*f+i*3.1))**18;
+      const d=i?1:-1;
+      eyes[i].morphTargetInfluences[0]=blink;
+      const twitch=Math.max(0,Math.sin(f*1.38+i*1.87))**14;
+      ear[i].rotation.set(-.08+twitch*.19,-d*.23,-d*(.33+.016*breath+.17*twitch));
+      feet[i].rotation.x=(!shuki&&i===1?-.14:0)-.25*Math.max(0,Math.sin(.89*f+i*3.1))**18;
     }
   }};
 }

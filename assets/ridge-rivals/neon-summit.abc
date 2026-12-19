@@ -1,0 +1,78 @@
+X:1
+T:Neon Summit
+M:4/4
+L:1/8
+Q:1/4=132
+V: Vocal clef=treble name="Vocal Melody" snm="Vocal"
+V: Ins clef=treble name="Ins Melody" snm="Inst."
+K:B
+% intro
+V: Vocal
+"Emaj7"z8|"F#"z8|"D#m7"z8|"G#m"z8|
+V: Ins
+zBe2zBgf|zcf2zcf2|d2f2zdf2|B2dBg2f2|
+% chorus
+V: Vocal
+"Emaj7"z8|"F#"z8|"D#m7"z8|"G#m"z8|
+V: Ins
+bg2fze2B|c2f2cf2g|a2f2zBdf|g3fB2z2|
+% chorus
+V: Vocal
+"Emaj7"z8|"F#"z8|"D#m7"z8|"G#m"z8|
+V: Ins
+bg2fze2B|c2f2cf2g|a2f2zBdf|g2feg2f2|
+% verse
+V: Vocal
+"Emaj7"z8|"F#"z8|"D#m7"z8|"G#m"z8|
+V: Ins
+zEG2zB2G|A2cAF2z2|zDF2zA2B|d3Bzd2B|
+% verse
+V: Vocal
+"Emaj7"z8|"F#"z8|"D#m7"z8|"G#m"z8|
+V: Ins
+zEG2zB2G|A2cAF2z2|zDF2zA2B|d2BGc2d2|
+% pre-chorus
+V: Vocal
+"C#m7"z8|"F#"z8|"Bmaj7"z8|"G#m7"z8|
+V: Ins
+e2GBe2c2|c3AB2c2|d2B2f2d2|B3G2Bz2|
+% pre-chorus
+V: Vocal
+"C#m7"z8|"F#"z8|"Bmaj7"z8|"G#m7"z8|
+V: Ins
+e2GBe2c2|c3AB2c2|d2B2f2d2|g2f2e2f2|
+% chorus
+V: Vocal
+"Emaj7"z8|"F#"z8|"D#m7"z8|"G#m"z8|
+V: Ins
+bg2fze2B|c2f2cf2g|a2f2zBdf|g3fB2z2|
+% chorus
+V: Vocal
+"Emaj7"z8|"F#"z8|"D#m7"z8|"G#m"z8|
+V: Ins
+bg2fze2B|c2f2cf2g|a2f2zBdf|g2feg2f2|
+% dance break
+V: Vocal
+"Emaj7"z8|"F#"z8|"D#m7"z8|"G#m"z8|
+V: Ins
+zBe2zBgf|zcf2zcf2|d2f2zdf2|B2dBg2f2|
+% dance break
+V: Vocal
+"Emaj7"z8|"F#"z8|"D#m7"z8|"G#m"z8|
+V: Ins
+zBe2zBgf|zcf2zcf2|d2f2zdf2|g3fd2B2|
+% chorus
+V: Vocal
+"Emaj7"z8|"F#"z8|"D#m7"z8|"G#m"z8|
+V: Ins
+bg2fze2B|c2f2cf2g|a2f2zBdf|g3fB2z2|
+% chorus
+V: Vocal
+"Emaj7"z8|"F#"z8|"D#m7"z8|"G#m"z8|
+V: Ins
+bg2fze2B|c2f2cf2g|a2f2zBdf|g2feg2f2|
+% outro
+V: Vocal
+"Emaj7"z8|"F#"z8|"D#m7"z8|"G#m"z8|
+V: Ins
+zBe2zBgf|zcf2zcf2|d2f2zdf2|B2dBg2f2|

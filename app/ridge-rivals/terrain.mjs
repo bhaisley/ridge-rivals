@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {group,mesh,canvasTexture,rng,vec} from './shapes.mjs';
-import {base,center,bank,clamp,mix,LANE,FLIGHT,JUMPS,smooth} from './race.mjs';
+import {base,center,bank,clamp,mix,LANE,FINISH,HITS,smooth,surface} from './race.mjs';
 const tau=Math.PI*2;
 const hash=(x,y)=>{const z=Math.sin(x*12.45+y*64.21)*35238.5;return z-Math.floor(z);};
 function noise(x,y) {
@@ -60,52 +60,132 @@ function texture(grass) {
   });
   t.wrapS=t.wrapT=T.RepeatWrapping;return t;
 }
+// One visibility pass per actual camera. A fast rider in a split-screen
+// match must not decide which chunks are visible for the slower one.
+const sections=new WeakMap();
+export function sector(scene,start,end,distance=245){
+  if(!sections.has(scene)){
+    const chunks=[],previous=scene.onBeforeRender;
+    sections.set(scene,chunks);
+    scene.onBeforeRender=function(renderer,world,camera,target){
+      previous?.call(this,renderer,world,camera,target);
+      const s=-camera.position.z;
+      for(const part of chunks)part.node.visible=s>=part.near&&s<=part.far;
+    };
+  }
+  const node=group(scene);
+  sections.get(scene).push({node,near:start-distance,far:end+64});
+  return node;
+}
+export const BRIDGE=[303,339];
+const lakeLevel=()=>base(988)-4;
+const riverLevel=()=>base(321)-8;
+const basin=(s,x)=>Math.hypot((x+33)/16.5,(s-933)/57);
+const ribbon=s=>smooth((s-303)/9)*smooth((339-s)/9);
+const autumn=s=>smooth((s-535)/100)*smooth((808-s)/80);
+const forestDepth=s=>smooth((s-133)/35)*smooth((367-s)/48);
 export function ground(s,x) {
   const off=Math.abs(x)-LANE;
   if(off<=3) return base(s)+bank(s,off*Math.sign(x))-.015;
   const side=smooth((off-3)/9);
   const rough=(fractal(x/20,s/23)-.46)*12;
-  return base(s)+bank(s,3*Math.sign(x))*(1-side)+side*(rough+1-Math.max(0,off-18)*.58);
-}
-export function ramp(s) {
-  for(const lip of JUMPS) {
-    const d=s-lip;
-    if(d>=-13&&d<=0) return 4.4*(1+d/13)**2;
-    if(d>0&&d<5) return 4.4*(1-d/5);
-    if(d>=FLIGHT-8&&d<FLIGHT) return 4.4*(1-(FLIGHT-d)/8);
-    if(d>=FLIGHT&&d<=FLIGHT+13) return 4.4*(1-(d-FLIGHT)/13)**2;
+  let y=base(s)+bank(s,3*Math.sign(x))*(1-side)+side*(rough+1-Math.max(0,off-18)*.58);
+  if(s>=BRIDGE[0]&&s<=BRIDGE[1]){
+    y-=ribbon(s)*14*smooth((off-3)/3);
   }
-  return 0;
+  if(x<-8&&s>850&&s<1016){
+    const radius=basin(s,x);
+    const shore=lakeLevel()-4+smooth((radius-.66)/.44)*7+rough*.3;
+    y=mix(y,shore,smooth((1.4-radius)/.24));
+  }
+  if(x>9&&s>594&&s<765){
+    const face=smooth((x-9)/7)*smooth((39-x)/19);
+    y+=(8+rough*1.35)*face*smooth((s-598)/54)*smooth((760-s)/48);
+  }
+  return y;
+}
+export const ramp=surface;
+
+function waterways(scene){
+  const random=rng(6012);
+  const map=canvasTexture(512,512,(c,w,h)=>{
+    c.fillStyle='#4fbfca';c.fillRect(0,0,w,h);
+    for(let i=0;i<2700;i++){
+      c.fillStyle=i%5?'#23799343':'#e8ffff9a';
+      c.fillRect(random()*w,random()*h,3+random()*29,.3+random()*1.6);
+    }
+  });
+  map.wrapS=map.wrapT=T.RepeatWrapping;
+  const water=new T.MeshPhongMaterial({map,vertexColors:true,specular:0x70e8ff,shininess:44});
+  function pool(start,end,y,lake) {
+    const v=[],uv=[],idx=[],colors=[],segments=Math.ceil(end-start),n=18;
+    for(let j=0;j<=segments;j++) {
+      const a=j/segments*2-1,s=mix(start,end,j/segments);
+      const extent=lake?18.6*Math.sqrt(Math.max(0,1-a*a)):71;
+      for(let i=0;i<=n;i++) {
+        const x=(lake?-33:0)+(2*i/n-1)*extent,d=lake?basin(s,x):Math.abs(a);
+        const light=smooth((d-.48)*1.7);
+        v.push(center(s)+x,y,-s);uv.push((center(s)+x)/13,s/12);
+        colors.push(.36+light,.65+light*.54,.99);
+        if(i<n&&j<segments) {
+          const k=j*(n+1)+i,b=k+n+1;
+          idx.push(k,k+1,b,b,k+1,b+1);
+        }
+      }
+    }
+    mesh(sector(scene,start,end),geo(v,idx,colors,uv),water).receiveShadow=true;
+  }
+  pool(869,997,lakeLevel(),true);
+  pool(308,334,riverLevel(),false);
+}
+
+const grassCols=22;
+function vergeX(i) {
+  const f=i/grassCols;
+  return LANE+3+(70-LANE-3)*f*(.36+.64*f);
 }
 export function trails(scene) {
   const soil=texture(false);
   const dirt=new T.MeshStandardMaterial({map:soil,bumpMap:soil,bumpScale:.026,vertexColors:true,roughness:1});
   const grass=new T.MeshLambertMaterial({map:texture(true),vertexColors:true});
-  function strip(start,end,segments,left,right,n,lane) {
-    const v=[],uv=[],idx=[],c=[];
-    for(let j=0;j<=segments;j++) {
-      const s=mix(start,end,j/segments);
-      for(let i=0;i<=n;i++) {
-        const f=i/n,x=mix(left,right,f),off=x-lane*LANE;
-        const y=lane?base(s)+bank(s,off)+ramp(s):((i===0||i===n) && Math.abs(x)<8?base(s)+bank(s,x-Math.sign(x)*LANE):ground(s,x)-.07);
-        const seed=noise(s*.22,x*.68);
-        const shade=lane?(1-.27*smooth((Math.abs(off)-1.6)/1.4)+.13*(seed-.5)):(.56+fractal(x*.11,s*.095)*.8);
-        v.push(center(s)+x,y,-s);uv.push(lane?f:x/6,s/6);c.push(shade,shade,shade);
-        if(i<n && j<segments) {
-          const a=j*(n+1)+i,b=a+n+1;
-          idx.push(a,a+1,b,b,a+1,b+1);
+  const chunk=60;
+  for(let start=-24;start<FINISH+70;start+=chunk) {
+    const node=sector(scene,start,start+chunk,350);
+    for(const road of [true,false]){
+      const v=[],uv=[],idx=[],c=[];
+      for(const lane of road?[-1,1]:[-1,0,1]) {
+        const n=road?16:lane?grassCols:3;
+        for(let j=0;j<=chunk*2;j++) {
+          const s=start+j*.5,x0=center(s),elevation=base(s),jump=ramp(s);
+          const dry=autumn(s),cool=forestDepth(s);
+          for(let i=0;i<=n;i++) {
+            const f=i/n;
+            const x=road?lane*LANE+6*f-3:lane?lane*vergeX(lane<0?n-i:i):(LANE-3)*(2*f-1);
+            const off=x-lane*LANE;
+            const edge=(i===0||i===n)&&Math.abs(x)<8;
+            const y=road?elevation+bank(s,off)+jump:
+              edge?elevation+bank(s,x-Math.sign(x)*LANE):ground(s,x)-.07;
+            v.push(x0+x,y,-s);uv.push(road?f:x/6,s/6);
+            if(road) {
+              const value=1-.27*smooth((Math.abs(off)-1.6)/1.4)+.13*(noise(s*.22,x*.68)-.5);
+              c.push(value*(1+.14*dry-.16*cool),value*(1-.1*dry-.14*cool),value*(1-.16*dry-.1*cool));
+            } else {
+              const value=.50+fractal(x*.11,s*.095)*.81;
+              const ledge=x>10?smooth((x-10)/6)*smooth((39-x)/19)*dry:0;
+              c.push(value*(1+.7*dry-.37*cool),value*(1-.34*dry-.28*cool-.25*ledge),
+                value*(1-.18*dry+.35*cool+ledge*.91));
+            }
+            if(i<n&&j<chunk*2){
+              const a=v.length/3-1,b=a+n+1;
+              idx.push(a,a+1,b,b,a+1,b+1);
+            }
+          }
         }
       }
+      mesh(node,geo(v,idx,c,uv),road?dirt:grass).receiveShadow=true;
     }
-    const m=mesh(scene,geo(v,idx,c,uv),lane?dirt:grass);m.receiveShadow=true;
   }
-  for(let s=-20;s<480;s+=50) {
-    for(const lane of [-1,1]) {
-      strip(s,s+50,100,lane*LANE-3,lane*LANE+3,16,lane);
-      strip(s,s+50,100,lane===-1?-70:LANE+3,lane===-1?-LANE-3:70,36,0);
-    }
-    strip(s,s+50,100,-.65,.65,3,0);
-  }
+  waterways(scene);
 }
 
 export function alpine(scene) {
@@ -255,30 +335,33 @@ export function alpine(scene) {
   range(2,321,2048);
   // The near valley runs beneath the trails and all the way to the
   // forested foothills. No flat horizon plane can cut across the ridges.
-  const valley=[],triangles=[],paint=[];
-  const cols=92;
-  for(let j=0;j<110;j++)for(let i=0;i<=cols;i++){
-    const x=(i-cols/2)*6,z=95-j*6;
-    const ridge=fractal(x*.019,z*.019);
-    const y=valleyY(x,z);
-    const shade=.45+ridge*.67;
-    valley.push(x,y,z);paint.push(.049*shade,.22*shade,.159*shade);
-    if(j && i){
-      const a=j*(cols+1)+i,b=a-cols-1;
-      triangles.push(b-1,b,a-1,b,a,a-1);
-    }
-  }
-  const hills=mesh(scene,geo(valley,triangles,paint),new T.MeshLambertMaterial({vertexColors:true}));
-  hills.material.onBeforeCompile=shader=>{
+  const hills=new T.MeshLambertMaterial({vertexColors:true});
+  hills.onBeforeCompile=shader=>{
     shader.fragmentShader=shader.fragmentShader.replace('#include <fog_fragment>',
       'gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(.51,.69,.73), smoothstep(50.,340.,vFogDepth)*.86);');
   };
+  const cols=92;
+  for(let start=-96;start<FINISH+210;start+=144){
+    const valley=[],triangles=[],paint=[];
+    for(let j=0;j<=24;j++)for(let i=0;i<=cols;i++){
+      const x=(i-cols/2)*6,z=-start-j*6;
+      const ridge=fractal(x*.019,z*.019);
+      const y=valleyY(x,z);
+      const shade=.45+ridge*.67;
+      valley.push(x,y,z);paint.push(.049*shade,.22*shade,.159*shade);
+      if(j && i){
+        const a=j*(cols+1)+i,b=a-cols-1;
+        triangles.push(b-1,b,a-1,b,a,a-1);
+      }
+    }
+    mesh(sector(scene,start,start+144,420),geo(valley,triangles,paint),hills);
+  }
   return skyline;
 }
 
 function valleyY(x,z) {
   const high=smooth((Math.abs(x)-42)/84);
-  return -46+z*.122+high*(51*fractal(x*.019,z*.019)+10*Math.sin(z*.037)-14);
+  return -46+z*.135+high*(51*fractal(x*.019,z*.019)+10*Math.sin(z*.037)-14);
 }
 
 // Build a serrated canopy of individual boughs up close. At valley scale,
@@ -461,13 +544,14 @@ export function greenery(scene) {
   const stone=new T.MeshLambertMaterial({map:stonePaint(),vertexColors:true});
   const near=fir(true),far=fir(false),boulder=granite(1),pebble=granite(0);
   const tuft=meadowPatch(false),flowers=meadowPatch(true);
-  function scatter(g,mat,items,cast=false) {
+  function scatter(node,g,mat,items,cast=false) {
+    if(!items.length)return;
     const m=new T.InstancedMesh(g,mat,items.length);
     items.forEach(([x,y,z,w,h,d,angle,tint],i)=>{
       dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.rotation.y=angle;dummy.updateMatrix();
       m.setMatrixAt(i,dummy.matrix);m.setColorAt(i,col.set(tint));
     });
-    m.receiveShadow=true;m.castShadow=cast;scene.add(m);
+    m.receiveShadow=true;m.castShadow=cast;node.add(m);
   }
   const distant=forest.clone();
   distant.onBeforeCompile=shader=>{
@@ -475,42 +559,46 @@ export function greenery(scene) {
       'gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(.51,.69,.73), smoothstep(30.,320.,vFogDepth)*.86);');
   };
   const grove=rng(230);
-  for(const d of [-1,1]) {
+  for(let start=-60;start<FINISH+160;start+=120){
     const group=[];
-    for(let i=0;i<2850;i++){
-      const x=d*(65+grove()*147),z=38-grove()*572;
+    for(let i=0;i<900;i++){
+      const x=(i%2?1:-1)*(65+grove()*147),z=-start-grove()*120;
       const h=4+grove()*12;
       group.push([x,valleyY(x,z)-2,z,h,h,h,grove()*tau,i%2?0x82a5a1:0xb9ced1]);
     }
-    scatter(far,distant,group);
+    scatter(sector(scene,start,start+120,330),far,distant,group);
   }
-  // Interpolate the same lateral samples as the trails, including their
-  // raised shoulders and the narrow divider between the parallel lines.
+  // Interpolate the nonuniform verge grid used by the grass and rock faces.
   function grassY(s,x) {
-    const median=Math.abs(x)<.65,step=median?1.3/3:(70-6.65)/36;
-    const start=median?-.65:6.65,d=median?x:Math.abs(x);
-    const i=Math.floor((d-start)/step);
-    const sample=j=>{
-      const pos=(start+j*step)*(median?1:Math.sign(x));
-      return j===0 || (median&&j===3)?base(s)+bank(s,pos-Math.sign(pos)*LANE):ground(s,pos)-.07;
-    };
-    return mix(sample(i),sample(i+1),(d-start)/step-i);
+    const d=Math.abs(x);
+    if(d<LANE-3) return ground(s,x)-.07;
+    let i=0;
+    while(i<grassCols-1&&vergeX(i+1)<d)i++;
+    const a=vergeX(i),b=vergeX(i+1),sign=Math.sign(x);
+    const left=i?ground(s,a*sign)-.07:base(s)+bank(s,sign*3);
+    return mix(left,ground(s,b*sign)-.07,(d-a)/(b-a));
   }
-  for(let chunk=-25;chunk<475;chunk+=50) {
+  const copper=[new T.Color(4,.85,.13),new T.Color(2.8,.5,.13),new T.Color(3.4,1,.19)];
+  for(let chunk=-25;chunk<FINISH+60;chunk+=50) {
     const firs=[],woods=[],rocks=[],gravel=[],tufts=[],blooms=[];
-    for(let i=0;i<120;i++) {
+    const trees=sector(scene,chunk,chunk+50,220),understory=sector(scene,chunk,chunk+50,88);
+    for(let i=0;i<155;i++) {
       const s=chunk+rand()*50,x=(i%2?-1:1)*(10+rand()**1.22*50);
-      const clearing=s<14||s>390||JUMPS.some(j=>Math.abs(s-j-15)<29);
-      if(Math.abs(x)<(clearing?22:13) && (clearing||rand()<.45))continue;
+      const opening=s<14||s>FINISH-45||HITS.some(h=>s>=h.s-15&&s<=h.s+h.flight+17);
+      const meadow=s>359&&s<559;
+      if(Math.abs(x)<(opening?22:13)&&(opening||rand()<.45))continue;
+      if(meadow&&Math.abs(x)<28&&rand()<.81)continue;
+      if(basin(s,x)<1.15||ribbon(s)>.05||rand()>.75+.25*forestDepth(s))continue;
       const close=Math.abs(x)<21;
-      const h=(close?2.5:4.2)+rand()**1.63*(close?5:8);
+      const h=((close?2.5:4.2)+rand()**1.63*(close?5:8))*(1+.33*forestDepth(s));
       const w=h*(.63+.76*rand());
-      const tint=[0xdeeab6,0xa9d4e3,0x77a8b4,0xf6db75,0xaff6d5,0xe3fdca][i%6];
+      const tint=rand()<autumn(s)*.75?copper[i%3]:[0xdeeab6,0xa9d4e3,0x77a8b4,0xf6db75,0xaff6d5,0xe3fdca][i%6];
       (close?firs:woods).push([center(s)+x,grassY(s,x)-.32,-s,w,h,w,rand()*tau,tint]);
     }
     for(let i=0;i<490;i++) {
       const s=chunk+rand()*50,sign=rand()<.5?-1:1,median=i%5===0;
       const x=sign*(median?rand()*.51:6.72+rand()**1.8*6.9);
+      if(s>=BRIDGE[0]&&s<=BRIDGE[1])continue;
       const y=grassY(s,x),px=x+center(s),a=rand()*tau;
       if(i%11===0&&!median){
         const d=.18+rand()**2*Math.min(1.85,Math.abs(x)-6.59);
@@ -518,9 +606,9 @@ export function greenery(scene) {
           [0xc0b8ac,0xe8d7b7,0xa2a3a8,0xb59a7d][i%4]]);
       } else {
         const patch=fractal(s*.11,x*.3);
-        const flowering=patch>.52&&rand()<.52;
+        const flowering=patch>.52&&rand()<(s>367&&s<568?.96:.42);
         const h=(median?.18:.24)+rand()*(flowering?.53:.39);
-        const tone=flowering?0xffffff:[0xbedc94,0xe6e88d,0xb6d082,0xeeffcb][i%4];
+        const tone=flowering?0xffffff:autumn(s)>.6?0xffb446:[0xbedc94,0xe6e88d,0xb6d082,0xeeffcb][i%4];
         (flowering?blooms:tufts).push([px,y-.055,-s,h*1.4,h,h*1.4,a,tone]);
       }
       if(i%3===0&&ramp(s)===0){
@@ -529,8 +617,18 @@ export function greenery(scene) {
           i%5?0xb37952:0xe4b47f]);
       }
     }
-    scatter(near,forest,firs,true);scatter(far,forest,woods);
-    scatter(boulder,stone,rocks,true);scatter(pebble,stone,gravel);
-    scatter(tuft,grass,tufts);scatter(flowers,grass,blooms);
+    // The bluff is built from overlapping outcrops, with shorter pale scree
+    // below the face. Keep the strata well beyond the bike and camera paths.
+    for(let i=0;i<52;i++) {
+      const s=chunk+rand()*50;
+      if(s<617||s>750) continue;
+      const x=12.2+rand()*5,r=.6+rand()*2.3;
+      const level=grassY(s,x)-1.36;
+      rocks.push([center(s)+x,level,-s,r*1.2,r*2,r*1.39,rand()*.6,
+        [0xd89565,0x9d5b42,0xd9b185][i%3]]);
+    }
+    scatter(trees,near,forest,firs,true);scatter(trees,far,forest,woods);
+    scatter(trees,boulder,stone,rocks,true);scatter(understory,pebble,stone,gravel);
+    scatter(understory,tuft,grass,tufts);scatter(understory,flowers,grass,blooms);
   }
 }

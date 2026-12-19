@@ -1,6 +1,6 @@
 """Rebuild Ridge Rivals audio with Python 3, FFmpeg and SuperCollider.
 
-python3 render.py OUTPUT_DIRECTORY [--music /path/to/YuE2-render.flac]
+python3 render.py OUTPUT_DIRECTORY [--music /path/to/YuE2-render.flac --track high-line]
 Set SCLANG to the path to sclang when it is outside PATH on non-macOS systems.
 """
 import argparse
@@ -18,6 +18,12 @@ HERE = Path(__file__).resolve().parent
 RATE = 32000
 LOOPS = {"dirt": 4, "air": 4.25, "hub": 3, "chain": 3, "scrub": 3}
 HITS = ["bell", "sweep", "landing"]
+# ID, then edits (start in seconds, bars), measured BPM, fade and mastering.
+TRACKS = {
+    "low-gravity": ([(6.55, 36)], 144, 0.05, "volume=-1dB"),
+    "neon-summit": ([(3.69, 12), (40.05364, 20)], 132, 0.055, "volume=-1dB"),
+    "high-line": ([(3.30, 24)], 150, 0.068, "volume=-2dB"),
+}
 
 
 def pcm(filename, channels, rate):
@@ -30,16 +36,17 @@ def pcm(filename, channels, rate):
     return samples
 
 
-def cycle(samples, rate, start, seconds, fade, channels=1):
+def cycle(samples, rate, start, seconds, fade, channels=1, next_start=None):
     origin = round(rate * start) * channels
+    lead = origin if next_start is None else round(rate * next_start) * channels
     length = round(rate * seconds) * channels
     count = round(rate * fade) * channels
     result = samples[origin:origin + length]
-    assert origin >= count and len(result) == length
+    assert lead >= count and len(result) == length
     for i in range(count):
         angle = (i // channels + 1) / (count // channels) * math.pi / 2
         result[i-count] = (result[i-count] * math.cos(angle)
-                           + samples[origin-count+i] * math.sin(angle))
+                           + samples[lead-count+i] * math.sin(angle))
     return result
 
 
@@ -63,27 +70,33 @@ def master(folder, dest):
             out.writeframes(result.tobytes())
 
 
-def music(filename, dest):
-    # 24 bars at 150 BPM, starting just before the first full-band downbeat.
-    samples = cycle(pcm(filename, 2, 48000), 48000, 3.30, 38.4, 0.068, 2)
+def music(filename, dest, track="high-line"):
+    edits, bpm, fade, filters = TRACKS[track]
+    source = pcm(filename, 2, 48000)
+    samples = array.array("f")
+    for i, (start, bars) in enumerate(edits):
+        next_start = edits[(i+1) % len(edits)][0]
+        samples.extend(cycle(source, 48000, start, bars * 240 / bpm, fade, 2, next_start))
     if sys.byteorder != "little":
         samples.byteswap()
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", "48000",
-                    "-ac", "2", "-i", "-", "-map_metadata", "-1", "-af", "volume=-2dB",
+                    "-ac", "2", "-i", "-", "-map_metadata", "-1", "-af", filters,
                     "-codec:a", "libmp3lame", "-b:a", "192k", "-id3v2_version", "0",
-                    dest / "high-line.mp3"], input=samples.tobytes(), check=True)
+                    dest / (track + ".mp3")], input=samples.tobytes(), check=True)
 
 
 if __name__ == "__main__":
     args = argparse.ArgumentParser(description=__doc__)
     args.add_argument("output", type=Path)
     args.add_argument("--music", type=Path)
+    args.add_argument("--track", choices=list(TRACKS), default="high-line")
     opts = args.parse_args()
     opts.output.mkdir(exist_ok=True, parents=True)
     lang = os.getenv("SCLANG") or shutil.which("sclang") or "/Applications/SuperCollider.app/Contents/MacOS/sclang"
-    with tempfile.TemporaryDirectory() as temp:
-        subprocess.run([lang, "-D", str(HERE / "bike.scd")], check=True, timeout=70,
-                       env=dict(os.environ, RIDGE_AUDIO_TEMP=temp))
-        master(Path(temp), opts.output)
     if opts.music:
-        music(opts.music, opts.output)
+        music(opts.music, opts.output, opts.track)
+    else:
+        with tempfile.TemporaryDirectory() as temp:
+            subprocess.run([lang, "-D", str(HERE / "bike.scd")], check=True, timeout=70,
+                           env=dict(os.environ, RIDGE_AUDIO_TEMP=temp))
+            master(Path(temp), opts.output)

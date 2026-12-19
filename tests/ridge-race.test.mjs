@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  advance, cpu, cycle, EMPTY, FINISH, FLIGHT, JUMPS, judge, newRun,
+  advance, cpu, cycle, EMPTY, FINISH, FLIGHT, HITS, JUMPS, surface, feature, judge, newRun,
   RIDERS, scoreRun, SPEED_LINES, standings, TRICKS,
 } from '../app/ridge-rivals/race.mjs';
 
@@ -88,7 +88,7 @@ test('all requested tricks can be selected, locked during flight, and judged for
 
 test('all 13 tricks reach full pose progress and return to neutral after landing',()=>{
   for (const [selected,t] of TRICKS.entries()) {
-    const r={...newRun()[0],s:JUMPS[0]-.1,speed:17,selected};
+    const r={...newRun()[0],s:JUMPS[0]-.1,speed:17,selected,hits:[{judged:false}]};
     let midPose=false,peak=false;
     for (let i=0; i<3/dt && !r.jumps.length; i++) {
       advance(r,{...pedal,trick:r.air<t.target},dt,i*dt);
@@ -164,4 +164,57 @@ test('each CPU races both lanes under shared physics with increasing pace and tr
       assert.ok(scores[i].adjusted<scores[i-1].adjusted);
     }
   }
+});
+
+test('all six jumps line up with dirt takeoffs and landings on the longer course',()=>{
+  assert.equal(FINISH,1050);
+  assert.deepEqual(HITS.filter(hit=>hit.judged).map(hit=>hit.s),JUMPS);
+  assert.equal(HITS.filter(hit=>!hit.judged).length,4);
+  let previous=0;
+  for(const hit of HITS){
+    assert.ok(hit.s-hit.ramp>previous);
+    assert.equal(surface(hit.s-hit.ramp),0);
+    assert.equal(surface(hit.s+hit.flight+hit.ramp),0);
+    for(const end of [hit.s,hit.s+hit.flight]){
+      assert.equal(feature(end),surface(end));
+      const slope=(feature(end+.001)-feature(end))/.001;
+      const prev=(feature(end)-feature(end-.001))/.001;
+      assert.ok(Math.abs(slope-prev)<.001);
+    }
+    for(let d=.25;d<hit.flight;d+=.25)assert.ok(feature(hit.s+d)>surface(hit.s+d));
+    previous=hit.s+hit.flight+hit.ramp;
+  }
+  assert.ok(previous<FINISH);
+  const plain=ride(newRun()[0],()=>pedal);
+  assert.equal(plain.hits.length,6);
+  assert.ok(plain.raw>48500 && plain.raw<73000,'pace is comparable over 2.5 times the old length');
+});
+
+test('optional trick landings earn speed without consuming the two judged deductions',()=>{
+  const rideHits=extras=>ride(newRun()[1],r=>{
+    const h=HITS[r.hits.length];
+    return {...pedal,move:0,trick:Boolean(h && (extras||h.judged) && r.s>h.s-2 && r.air<TRICKS[0].target)};
+  });
+  const six=rideHits(true),two=rideHits(false);
+  assert.ok(six.raw<two.raw);
+  assert.ok(six.hits.filter(h=>!h.judged).every(h=>h.boost>0 && !h.bonus && !h.repeated));
+  assert.deepEqual(six.jumps.map(j=>j.repeated),[false,true]);
+  for(const r of [six,two])assert.equal(r.jumps[0].bonus,10*(TRICKS[0].points+r.jumps[0].execution));
+  assert.equal(scoreRun([six,two])[0].bonus,six.jumps.reduce((v,j)=>v+j.bonus,0));
+});
+
+test('coasting stops the cranks, flight holds the pedal angle and wheels keep rolling',()=>{
+  const r=newRun()[0];
+  for(let i=0;i<240;i++)advance(r,pedal,dt,i*dt);
+  const full=r.crank;
+  for(let i=0;i<120;i++)advance(r,EMPTY,dt,i*dt);
+  assert.ok(r.crank>=full && r.cadence===0);
+  const stopped=r.crank,wheel=r.wheel;
+  for(let i=0;i<60;i++)advance(r,EMPTY,dt,i*dt);
+  assert.equal(r.crank,stopped);assert.ok(r.wheel>wheel);
+  while(!r.air)advance(r,pedal,dt,0);
+  const takeoff=r.crank;
+  while(r.air)advance(r,pedal,dt,0);
+  assert.equal(r.crank,takeoff);
+  advance(r,pedal,dt,0);assert.ok(r.crank>takeoff);
 });

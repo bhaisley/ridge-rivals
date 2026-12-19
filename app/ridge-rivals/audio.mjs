@@ -3,10 +3,16 @@
 const rolling = ['dirt','air','chain','hub','scrub'];
 const effects = [...rolling,'landing','sweep','bell'];
 const unit = n => Math.max(0,Math.min(1,n));
+export const TRACKS = [
+  {id:'low-gravity',name:'Low Gravity',genre:'Hip-hop'},
+  {id:'neon-summit',name:'Neon Summit',genre:'K-pop'},
+  {id:'high-line',name:'High Line',genre:'Skate punk'},
+];
 
 export function createAudio(baseURL) {
-  let ctx, master, fx, song, closed=false, volume=.80, music=.29;
+  let ctx, master, fx, song, closed=false, volume=.80, music=.45;
   let phase='lobby', lastBeat=0;
+  let selected=0, playing=null, pending=null;
   const samples={}, bikes=[];
   const previous=new WeakMap();
   // Only schedule changes the listener could hear. Smooth small simulation
@@ -24,39 +30,65 @@ export function createAudio(baseURL) {
     return node;
   }
   function play(name,parent,level,rate=1,delay=0,loop=false,offset=0) {
-    if(!samples[name]) return;
+    const buffer=samples[name];
+    if(!buffer) return;
     const source=ctx.createBufferSource();
     const trim=gain(parent,level);
-    source.buffer=samples[name];
+    source.buffer=buffer;
     source.loop=loop;
     source.playbackRate.value=rate;
     source.connect(trim);
     source.start(ctx.currentTime+delay,offset);
-    if(!loop) source.onended=()=>{source.disconnect();trim.disconnect();};
-    return {rate:source.playbackRate,level:trim.gain};
+    source.onended=()=>{source.disconnect();trim.disconnect();};
+    return {source,rate:source.playbackRate,level:trim.gain};
   }
   function mix() {
     if(!ctx || closed) return;
     slide(master.gain,phase==='paused' || document.hidden ? 0 : 1,.016);
     slide(fx.gain,volume);
-    slide(song.gain,music*(phase==='race'?.52:.39),.1);
+    slide(song.gain,music*(phase==='race'?.66:.49),.1);
   }
-  async function load(name,file) {
+  async function load(name,file,request) {
     try {
-      const response=await fetch(baseURL+file);
+      const response=await fetch(baseURL+file,{signal:request?.signal});
       if(!response.ok) throw new Error(String(response.status));
       const data=await response.arrayBuffer();
-      if(closed) return;
+      if(closed || request?.signal.aborted) return;
       const sample=await ctx.decodeAudioData(data);
-      if(closed) return;
+      if(closed || request?.signal.aborted) return;
       samples[name]=sample;
-      if(name==='music') play(name,song,1,1,0,true);
-      else if(rolling.includes(name)) {
+      if(name==='music') {
+        // Leave the old track running until the next track is actually ready.
+        // Release outgoing tracks after crossfading instead of caching a playlist.
+        const old=playing;
+        playing=play(name,song,0,1,0,true);
+        playing.index=selected;
+        delete samples.music;
+        slide(playing.level,1,old?.16:.04);
+        if(old) {
+          slide(old.level,0,.12);
+          old.source.stop(ctx.currentTime+.7);
+        }
+      } else if(rolling.includes(name)) {
         bikes.forEach((bike,i)=>{bike[name]=play(name,bike.bus,0,1,0,true,i*1.29);});
       }
     } catch(error) {
-      if(!closed) console.warn('Ridge Rivals audio unavailable',file,error);
+      if(!closed && !request?.signal.aborted) console.warn('Ridge Rivals audio unavailable',file,error);
+    } finally {
+      if(request===pending) pending=null;
     }
+  }
+  function selectTrack(index) {
+    if(closed || !Number.isInteger(index) || !TRACKS[index]) return selected;
+    if(index===selected && pending) return selected;
+    selected=index;
+    pending?.abort();
+    pending=null;
+    if(ctx && playing?.index!==selected) {
+      pending=new AbortController();
+      load('music',TRACKS[selected].id+'.mp3',pending);
+    }
+    return selected;
   }
   function unlock() {
     if(closed) return;
@@ -82,7 +114,7 @@ export function createAudio(baseURL) {
       document.addEventListener('visibilitychange',mix);
       mix();
       for(const name of effects) load(name,name+'.wav');
-      load('music','high-line.mp3');
+      selectTrack(selected);
     }
     if(ctx.state!=='running') ctx.resume().catch(()=>{});
   }
@@ -95,7 +127,7 @@ export function createAudio(baseURL) {
   }
   function ride(b,r,i,solo,other) {
     const moving=unit(r.speed/18), contact=r.air>0?0:1;
-    const force=contact*r.gas, loose=unit((Math.abs(r.x)-1.6)*1.3);
+    const force=contact*r.gas*(1-r.brake), loose=unit((Math.abs(r.x)-1.6)*1.3);
     const skid=unit(r.brake+Math.abs(r.lean)*.65+Math.abs(r.vx)*.07+loose*.36);
     const distance=Math.abs(r.s-other.s);
     // Centre the human in solo, soften the distant opponent. In split screen
@@ -110,14 +142,15 @@ export function createAudio(baseURL) {
     const variation=i?1.075:1;
     if(!b.airborne && r.air>0) play('sweep',b.bus,.67,.69*variation);
     if(b.hit<r.hit) play('sweep',b.bus,.73,1.19*variation);
-    if(r.jumps.length>b.landed) {
-      const jump=r.jumps.at(-1);
-      play('landing',b.bus,jump.failed?1.38:1.13,jump.failed?.81:variation);
+    if(r.hits.length>b.landed) {
+      const jump=r.hits.at(-1);
+      const scale=jump.judged?1:.75;
+      play('landing',b.bus,scale*(jump.failed?1.38:1.13),jump.failed?.81:variation);
       if(jump.bonus) play('bell',b.bus,.18,jump.grade==='Perfect'?1.5:1,.11);
     }
     b.airborne=r.air>0;
     b.hit=r.hit;
-    b.landed=r.jumps.length;
+    b.landed=r.hits.length;
   }
 
   function update(riders,next,solo,countdown) {
@@ -149,10 +182,13 @@ export function createAudio(baseURL) {
     }
   }
   return {
-    unlock, update,
+    unlock, update, selectTrack,
+    trackIndex() {return selected;},
+    nextTrack() {return selectTrack((selected+1)%TRACKS.length);},
     levels(effectsLevel,musicLevel) {volume=unit(effectsLevel); music=unit(musicLevel); mix();},
     dispose() {
       closed=true;
+      pending?.abort();
       document.removeEventListener('visibilitychange',mix);
       if(ctx) ctx.close().catch(()=>{});
     }

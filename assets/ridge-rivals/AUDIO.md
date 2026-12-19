@@ -1,12 +1,22 @@
 # Ridge Rivals audio
 
+All three tracks use original ABC scores rendered locally in ComfyUI with YuE2 3B BF16. The game plays stereo instrumentals. The two new tracks use the `[Instrumental]` cue, seed 417837 and a 102-second cap. All three were rendered in full mode at temperature 1.0, top-p 0.95, top-k 100, repetition penalty 1.2 and guidance scale 1. The decoder used the same seed with 32 DPM2 steps and the SGM uniform scheduler.
+
+## Low Gravity
+
+[Low Gravity](low-gravity.abc) puts a syncopated plucked riff over a deep 808 and rolling hats in F minor. The 36-bar edit runs for 60 seconds at 144 BPM, with a half-time backbeat. It opens on the first full drum hit.
+
+> Instrumental, electronic instrumental trap beats, sports videogame soundtrack, 144 bpm in F minor, instrumental solo. Purely instrumental modern bass music. Sliding 808, deep bouncy kick, dry crisp rim shot, halftime backbeat, flickering hats, triplets. Melodic music box and clean plucked guitar lead trade catchy syncopated riffs over filtered synth chords. Energetic, polished wide stereo. Instrumental only, no rap, no speech, no singing, no vocals.
+
+## Neon Summit
+
+[Neon Summit](neon-summit.abc) is a K-pop dance track in B major. At 132 BPM, its 32-bar edit lasts 58.18 seconds. The two instrumental sections meet at the end of bar 12 to leave out the vocal interlude from the original render.
+
+> Instrumental only. Glossy modern Seoul dance pop instrumental, synth-pop instrumental solo, K-pop dance practice instrumental backing track for a rhythm video game. 132 BPM, B major. A bright sparkling synth lead plays the melody over bouncy pluck bass, crisp garage drums, handclaps, filtered sidechain pads, soaring sparkling synth chorus, punchy pop mix. Joyful, catchy, fresh and energetic. No singers, no vocals, lyrics or speech.
+
 ## High Line
 
-An original instrumental for Corgi Ridge. The melody, chords and form are in [high-line.abc](high-line.abc). The music was rendered locally with YuE2 3B BF16 in ComfyUI. No vocal track or reference recording was supplied.
-
-The performance uses a 150 BPM pulse in D major. The game plays a 24-bar, 38.4-second loop cut from the 48 kHz stereo master. A short equal-power fade into the lead-in keeps the transition on the beat.
-
-The YuE2 full-mode render used seed 417837, an empty lyric, a 74-second cap, temperature 1.0, top-p 0.95, top-k 100, repetition penalty 1.2 and guidance scale 1. The decoder used the same seed with 32 DPM2 steps and the SGM uniform scheduler.
+[High Line](high-line.abc) features a 150 BPM pulse in D major. The game plays a 24-bar, 38.4-second loop cut from the 48 kHz stereo master. This track used seed 417837, an empty lyric and a 74-second cap.
 
 > Instrumental high-energy melodic skate punk and electronic breakbeats, 150 BPM in D major, for a sunny downhill bike race. Palm-muted electric guitar eighth notes open into an uplifting, memorable octave lead hook, sparkling synth accents, punchy live drums, tight snare backbeat and driving bass guitar. Playful and fast, crunchy but clear wide stereo mix. Full rhythm throughout, instrumental only, no vocals, no crowd, no singing, no speech.
 
@@ -20,4 +30,10 @@ To rebuild the effects, install SuperCollider, FFmpeg and Python 3, then run the
 python3 render.py ./audio
 ```
 
-Optionally pass `--music /path/to/render.flac` to master a new copy of the track. The distribution includes the finished MP3. A regenerated performance can differ, so check the beat alignment before replacing it.
+To master a music track, pass the track name and corresponding 48 kHz stereo FLAC. The available names are `low-gravity`, `neon-summit` and `high-line`.
+
+```sh
+python3 render.py ./audio --track low-gravity --music /path/to/render.flac
+```
+
+The game includes all three finished MP3s. A regenerated performance can differ, so check the beat alignment and listen to the whole mix before replacing it.
