@@ -94,8 +94,8 @@
 .rr-touch button{font-size:13px;padding:12px 10px;min-width:40px;height:54px;background:#071b30ce;touch-action:none}
 .rr-touch button:active{background:var(--gold);color:var(--dark)}
 .has-touch .rr-speed,.has-touch .rr-trick{bottom:82px}
+.rr-split .rr-player+.rr-player .rr-name,.rr-split .rr-player+.rr-player .rr-track,.rr-split .rr-player+.rr-player .rr-gap{left:84px}
 @media(max-width:1100px){
- .rr-split .rr-player+.rr-player .rr-name,.rr-split .rr-player+.rr-player .rr-track,.rr-split .rr-player+.rr-player .rr-gap{left:90px}
  .rr-intro{background:linear-gradient(90deg,#061c2ff5 0,#061c2fe8 32%,transparent 57%)}
  .rr-setup{margin-left:3vw}
 }
@@ -128,6 +128,21 @@
  .rr-call{top:28%}
 }
 .rr-setup>.rr-options{flex:0 0 auto}
-.rr-call{top:12.5%}
+.rr-call{top:max(80px,12.5%)}
 .rr-player:has(.rr-call:not(:empty)) .rr-trick{border-bottom:3px solid var(--gold)}
-@media(max-width:740px){.rr-call{top:17%}}
+@media(max-width:740px){.rr-call{top:max(66px,17%)}}
+@media(max-height:530px) and (orientation:landscape){
+ .rr-call{top:83px;font-size:15px}
+ .rr-name,.rr-clock,.rr .rr-pause{top:9px}
+ .rr-gap{display:none}
+ .rr-track{top:61px}
+ .rr-split .rr-player .rr-speed{font-size:10px;left:9px}
+ .rr-split .rr-player .rr-trick{bottom:10px;min-width:154px;right:9px}
+ .rr-split .rr-player .rr-trick b{font-size:14px}
+ .rr-split .rr-player .rr-trick>div:first-child{gap:6px}
+}
+@media(max-height:810px) {
+ .rr-results{padding:15px 24px}
+ .rr-results h2{font-size:31px}
+ .rr-results td,.rr-results th{padding:5px 4px}
+}

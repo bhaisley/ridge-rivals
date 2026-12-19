@@ -115,24 +115,25 @@ export function createView(canvas) {
       camera.clearViewOffset();camera.aspect=width/heightPx;
       if(lobby) {
         const small=w<740||w/h<1.07;
-        const distance=meet?Math.max(2.42,.86+2.36/(w/h)):small?Math.max(5,3.38/(w/h)):4.93+Math.max(0,1.6-w/h)*2.55;
+        const distance=meet?Math.max(2.42,.86+2.36/(w/h)):small?Math.max(7.48,4.85/(w/h)):4.93+Math.max(0,1.6-w/h)*2.55;
         camera.fov=36;
         camera.position.set(LANE+.13*Math.sin(t*.36),meet?1.31:2.15,distance);
         camera.lookAt(LANE,meet?1.29:1.58,meet?.8:0);
-        camera.setViewOffset(w,h,meet?0:small?0:-w*.205,meet?-h*.03:small?h*.231:0,w,h);
+        camera.setViewOffset(w,h,meet?0:small?0:-w*.205,meet?-h*.03:small?h*.282:0,w,h);
       } else {
         const air=Math.sin(Math.PI*r.air);
         const swing=reduced?0:air*air;
         const theta=heading(s)*.31+heading(s+4)*.44+heading(s+9)*.25;
         const wide=solo && camera.aspect>1.24;
-        const side=r.lane*(1.12+swing*2.65+(wide?.81:0)*(1-swing));
+        const gate=clamp(1-s/11)**2;
+        const side=r.lane*(1.12+swing*2.65+(wide?.81:0)*(1-swing))*(1-.89*gate);
         const model=models[r.name],size=model.size;
-        const distance=(4.52-.95*swing+(camera.aspect<1?.46:0))*size;
+        const distance=(4.52-.95*swing+(camera.aspect<1?.46:0))*size+gate*2.21;
         const behind=distance*Math.cos(theta),cross=distance*Math.sin(theta);
         const x=center(s)+r.lane*LANE+r.x,y=height(s,r.x);
         const groundBehind=base(s-behind)+ramp(s-behind);
         anchor.set(x-cross+side*Math.cos(theta),Math.max(y+(2.42-.35*air)*size,groundBehind+1.78*size),-s+behind+side*Math.sin(theta));
-        aim.set(x+Math.sin(theta)*1.8-r.lane*(wide?1.41:.33),y+size*(1.18-.17*air),-s-Math.cos(theta)*1.8);
+        aim.set(x+Math.sin(theta)*1.8-r.lane*(wide?1.41:.33),y+size*(1.18-.17*air)+gate*.54,-s-Math.cos(theta)*1.8);
         if(swing)aim.lerp(temp.set(x,y+.91*size,-s),swing);
         const factor=reduced?1:1-Math.exp(-dt*16);
         if(phase==='countdown'||dt===0||camera.position.distanceTo(anchor)>7)camera.position.copy(anchor);

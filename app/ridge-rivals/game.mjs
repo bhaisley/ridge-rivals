@@ -69,7 +69,7 @@ export function mount(root, audioBase, home='') {
         <select aria-label="${name} controls" data-slot="${i}">
         ${list.some(d=>d.id===id)?'':'<option selected disabled>Disconnected</option>'}
         ${list.map(d=>`<option value="${d.id}" ${id===d.id?'selected':''}>${d.label}</option>`).join('')}</select></div>
-        <small>${keys[0]} pedal · ${keys[1]} steer · ${keys[2]} brake<br>${keys[3]} pick trick · Hold ${keys[4]} on ramp</small></div>`;
+        <small>${id==='touch'?'Steer with ◀ ▶ · Tap Pedal or Brake':keys[0]+' pedal · '+keys[1]+' steer · '+keys[2]+' brake'}<br>${keys[3]} pick trick · Hold ${keys[4]} on ramp</small></div>`;
     }).join('')+'<p class="rr-note">Press a controller button to connect, then select it above.</p>';
   }
   const sound=()=>`<p class="rr-kicker">Sound & display</p><h2>Settings</h2>
