@@ -90,6 +90,21 @@ test('every file the scene asks for is there, at both graphics levels',async()=>
   }
 });
 
+test('the loading bar moves with every piece that arrives, and a file whose connection breaks is fetched again',async()=>{
+  const {fetch}=globalThis,asked=[],shown=[],text=c=>'"'+c.repeat(98)+'"',soon=()=>new Promise(done=>setTimeout(done,5));
+  globalThis.fetch=async path=>{let line;const body=new ReadableStream({start(c){line=c;}});asked.push({path,send:t=>line.enqueue(new TextEncoder().encode(t)),end:()=>line.close(),cut:()=>line.error(new Error('gone'))});return new Response(body,{headers:{'content-length':'100'}});};
+  try{
+    const assets=createAssets('');assets.onprogress=v=>shown.push(+v.toFixed(3));
+    const a=assets.json('a.json'),b=assets.json('b.json');await soon();assert.equal(asked.length,2);
+    asked[0].send(text('a').slice(0,50));await soon();assert.deepEqual(shown,[.125],'half of one of two files, and two things to make of them');
+    asked[0].send(text('a').slice(50));asked[0].end();assert.equal(await a,'a'.repeat(98));await soon();assert.equal(shown.at(-1),.5);
+    asked[1].send(text('x').slice(0,80));await soon();assert.equal(shown.at(-1),.7);asked[1].cut();
+    while(asked.length<3)await soon();assert.equal(asked[2].path,'b.json');
+    asked[2].send(text('b'));await soon();asked[2].end();assert.equal(await b,'b'.repeat(98),'nothing of the broken try is left in it');await soon();
+    assert.equal(shown.at(-1),1);assert.ok(Math.max(...shown)<=1);assert.deepEqual(assets.state.failed,[]);
+  }finally{globalThis.fetch=fetch;}
+});
+
 test('ramps, bridge and buildings are built without holes or stray corners',async()=>{
   const {assemble}=await import(new URL('timber.mjs',app)),{groups}=assemble(await pack('models/timber.rrm'));
   const check=(g,at)=>{

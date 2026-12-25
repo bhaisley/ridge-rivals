@@ -53,7 +53,7 @@ async function inflate(response) {
 }
 
 export function createAssets(base,{anisotropy=8,scale=1,limit=scale,renderer,glx}={}) {
-  const cache=new Map(),state={done:0,total:0,failed:[]},squeeze=glx&&createSqueeze(glx);let listener=null;
+  const cache=new Map(),state={done:0,total:0,failed:[]},squeeze=glx&&createSqueeze(glx),here=new Map();let listener=null;
   // Without block compression every texture takes four times the memory.
   if(!squeeze?.usable)scale=Math.min(scale,limit);
   // A bitmap as a glx texture with all its mips, ready to pack or to join.
@@ -65,18 +65,22 @@ export function createAssets(base,{anisotropy=8,scale=1,limit=scale,renderer,glx
   const url=path=>/^(https?:|data:|\/|blob:)/.test(path)?path:base+path;
   // Balanced shows half the detail, so it fetches half-size copies (work/aaa/tools/half.mjs makes them).
   const lean=scale<1,half=path=>path.replace(/^textures\//,'textures/half/');
+  // How far it is, for the bar: every file counts as much as has arrived of it, and everything made of files counts once it is ready.
+  function tell(){let n=state.done;for(const share of here.values())n+=share;listener?.(n/(here.size+state.total));}
   function once(key,load) {
     if(cache.has(key))return cache.get(key);
     state.total++;
-    const job=load().catch(e=>{state.failed.push(key);throw new Error('Could not load '+key+': '+(e?.message||e));}).finally(()=>{state.done++;listener?.(state.done/state.total);});
+    const job=load().catch(e=>{state.failed.push(key);throw new Error('Could not load '+key+': '+(e?.message||e));}).finally(()=>{state.done++;tell();});
     cache.set(key,job);return job;
   }
   // One dropped request out of a hundred must not end the game: ask again after .5, 1.5 and 4.5 seconds.
   async function get(path) {
     for(let tries=0;;tries++)try{
-      const r=await fetch(url(path),{priority:'low'});
+      here.set(path,0);const r=await fetch(url(path),{priority:'low'});
       if(!r.ok)throw Object.assign(new Error('HTTP '+r.status),{final:r.status<500&&r.status!==429});
-      return new Response(await r.arrayBuffer(),{headers:r.headers});
+      const size=+r.headers.get('content-length')||Infinity,from=r.body.getReader(),parts=[];
+      for(let got=0,p;!(p=await from.read()).done;tell()){parts.push(p.value);got+=p.value.length;here.set(path,Math.min(1,got/size));}
+      here.set(path,1);return new Response(new Blob(parts),{headers:r.headers});
     }catch(error){
       if(error.final||tries>2)throw error;
       await new Promise(done=>setTimeout(done,500*3**tries));
