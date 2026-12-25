@@ -2,77 +2,104 @@
 
 **[Play Ridge Rivals on GitHub Pages](https://bhaisley.github.io/ridge-rivals/)**
 
-Race Preston and Yuki down **Corgi Ridge**, a 1,050 m downhill course with two parallel trails. Win on speed, style or a bit of both.
+Race Preston and Yuki down **Corgi Ridge**, a 1,050 m downhill course with two parallel trails and 14 jumps. Flip, spin and stack style moves in the air, keep your combo alive between jumps and land it all for points.
 
 [![Racing down Corgi Ridge](docs/corgi-ridge.png)](https://bhaisley.github.io/ridge-rivals/)
 
 ## Your first race
 
-1. Choose **Solo** to ride as Preston or Yuki against an Easy, Medium or Hard opponent. Choose **2 players** for split screen on one computer. Share a keyboard, use two controllers or mix a keyboard and a controller.
-2. Connect each controller and press a button so it appears in the rider menu. Pick a device and a trick preset for each rider. **Simple** lets you choose any of the 13 tricks before a jump. **Racer** lets you enter each move directly. Touch uses Simple.
-3. Select **Start race**. Pedal, steer onto turquoise arrows and stay off the high edges of the berms. All six ramps launch you automatically.
-4. Hold your trick through takeoff. Release when the white marker reaches the center of the green band. Clean or Perfect landings on the **four turquoise ramps** give speed boosts. Only the **two yellow ramps** earn time deductions.
-5. Check your score and choose **Start run 2**. Riders swap trails automatically and keep their controls. Choose **Race again** for a rematch.
+1. Choose **Solo** to ride as Preston or Yuki against an Easy, Medium, Hard or Pro rival. Choose **2 players** for split screen on one computer. Share a keyboard, use two controllers or mix a keyboard and a controller.
+2. Press a button on a controller and it joins the next rider. The menus work with it, too. Pick a way to ride for each rider:
+   - **Easy** lands the bike for you. Just tap for tricks.
+   - **Manual** lets you land the bike. Good landings pay more, bad ones cost you the jump.
+   - **Racer** lands like Manual and gives every trick its own buttons. It needs a keyboard or a controller.
+3. Select **Start race**. Pedal, and steer onto the turquoise arrows for a boost.
+4. Hold the jump button on a ramp and let go at the top. A longer push flies higher.
+5. In the air, press again: back and forward flip the bike, left and right spin it, and the trick button adds one style move after another. You can do all of it at the same time.
+6. Between two jumps, hop and do a trick before the combo bar runs out.
+7. Check your score and choose **Start run 2**. Riders swap trails automatically and keep their controls. The most points after two runs win. Choose **Fastest time** in the menu for a plain race against the clock.
 
-## Riding and Simple tricks
+Big against small? With two players, set **Points ×2** or more beside a rider’s name, and every trick of that rider counts for more.
 
-| Action | WASD | Arrows | Xbox | PS5 DualSense |
+## Riding
+
+| Action | WASD | Arrows | Xbox | PS5 DualSense | Touch |
+| --- | --- | --- | --- | --- | --- |
+| Pedal | W | ↑ | RT | R2 | Pedal |
+| Steer | A / D | ← / → | Left stick or D-pad | Left stick or D-pad | ◀ / ▶ |
+| Brake | S | ↓ | LT | L2 | Brake |
+| Jump | Space | Right Shift or slash | A | Cross | Jump |
+| Pause / resume | Esc | Esc | Menu | Options | Ⅱ |
+
+In the air, the same buttons do tricks. What you still hold to pedal, steer or brake does not flip or spin the bike until you press it again.
+
+| In the air | WASD | Arrows | Xbox | PS5 DualSense | Touch |
+| --- | --- | --- | --- | --- | --- |
+| Backflip | S | ↓ | Stick down | Stick down | Back flip |
+| Frontflip | W | ↑ | Stick up | Stick up | Front flip |
+| Spin | A / D | ← / → | Stick left / right | Stick left / right | Spin |
+| Next style move | Space | Right Shift or slash | A | Cross | Trick |
+
+A backflip and a spin at once make a cork, a frontflip and a spin a flat spin. The right stick flips and spins, too. With Manual, the bike turns while you hold. Let go just before it is level, and it comes to rest upright.
+
+Use a browser with WebGL 2 and standard Gamepad mapping. A Nintendo Switch controller works as well, and the game names its buttons. On other keyboards the keys in the same places count; Chrome and Edge show the letters printed there. If a controller disconnects, the race pauses. Reconnect it or choose another input and resume. After every pause the race counts down from three. Some keyboards limit simultaneous keys. Try slash instead of Right Shift if a press fails to register. On Windows, slash also avoids the Sticky Keys window that five presses of Shift open.
+
+## Style moves
+
+The trick button picks the next move for you. These buttons call one directly. Hold them longer to stretch Superman, Nothing, No-hander, Tsunami and Whip for more points. Barspin, Tailwhip and Saran wrap go around again while you hold, and every extra round pays half the move. Quick taps line up: three taps are three moves.
+
+| Move | WASD | Arrows | Xbox | PS5 DualSense | Points |
+| --- | --- | --- | --- | --- | --- |
+| Barspin | F | J | X | □ | 200 |
+| No-hander | T | I | Y | △ | 200 |
+| Tailwhip | H | L | B | ○ | 300 |
+| Superman | G | K | LB + A | L1 + × | 250 |
+| Nothing | Q + T | Comma + I | LB + Y | L1 + △ | 250 |
+| Saran wrap | Q + H | Comma + L | LB + B | L1 + ○ | 350 |
+| Tsunami | E + G | Period + K | RB + A | R1 + × | 350 |
+| Whip | Q + F | Comma + J | LB + X | L1 + □ | 100 |
+
+A backflip pays 250, a frontflip and a 360 pay 300, a 180 pays 120. Two or three turns in one jump pay more than twice or three times as much.
+
+### Racer
+
+| Turn | WASD | Arrows | Xbox | PS5 DualSense |
 | --- | --- | --- | --- | --- |
-| Pedal | W | ↑ | RT | R2 |
-| Steer | A / D | ← / → | Left stick or D-pad | Left stick or D-pad |
-| Brake | S | ↓ | LT | L2 |
-| Simple • Previous / next trick | Q / E | Comma / period | LB / RB | L1 / R1 |
-| Simple • Hold, then release | Space | Right Shift or slash | A | Cross |
-| Pause / resume | Esc | Esc | Menu | Options |
+| Backflip | G | K | A | × |
+| Frontflip | T | I | Y | △ |
+| Spin | F / H | J / L | X / B | □ / ○ |
+| Next style move | Space | Right Shift or slash | LB or RB | L1 or R1 |
 
-Choose a Simple trick while on the ground. On touch screens, use **− / +** to choose and hold **Trick** on the ramp.
-
-Use a browser with WebGL 2 and standard Gamepad mapping. If a controller disconnects, the race pauses. Reconnect it or choose another input and resume. Some keyboards limit simultaneous keys. Try slash instead of Right Shift if a press fails to register.
-
-## Racer tricks
-
-Start a combo **within 30 m of a ramp** or early in the air. Harder tricks have narrower release windows.
-
-### Tap, then hold
-
-Tap the first button, then press and hold the second within **0.45 seconds**. Release the second button in green. The ↔ symbol means either order works.
+For a style move hold the trigger, then push the direction. Whip, Saran wrap and Tailwhip work left or right.
 
 | Move | WASD | Arrows | Xbox | PS5 DualSense |
 | --- | --- | --- | --- | --- |
-| Frontflip | G → T | K → I | A → Y | × → △ |
-| Backflip | T → G | I → K | Y → A | △ → × |
-| 360 | F ↔ H | J ↔ L | X ↔ B | □ ↔ ○ |
-| Flat spin 360 | G ↔ H | K ↔ L | A ↔ B | × ↔ ○ |
-| Cork spin | G ↔ F | K ↔ J | A ↔ X | × ↔ □ |
-| Saran wrap | T ↔ F | I ↔ J | Y ↔ X | △ ↔ □ |
-| Tsunami | T ↔ H | I ↔ L | Y ↔ B | △ ↔ ○ |
-
-### Squeeze and steer
-
-Use the **left stick** with one or both triggers. Make a fresh squeeze in the jump zone. Holding RT or R2 from the start just pedals. Add LT or L2 for a two-trigger move, or let go of the pedal trigger before squeezing a single trigger. Release in green.
-
-Keyboard triggers are Q and E or comma and period. Release the pedal key for downward moves. Either trigger works for the first three moves below. Whip and Tailwhip work left or right.
-
-| Move | WASD | Arrows | Xbox | PS5 DualSense |
-| --- | --- | --- | --- | --- |
-| Barspin | Q + W | Comma + ↑ | LT + ↑ | L2 + ↑ |
-| Whip | Q + A | Comma + ← | LT + ← | L2 + ← |
+| Barspin | E + W | Period + ↑ | RT + ↑ | R2 + ↑ |
+| Whip | E + A | Period + ← | RT + ← | R2 + ← |
 | Nothing | Q + S | Comma + ↓ | LT + ↓ | L2 + ↓ |
+| Tsunami | Q + W | Comma + ↑ | LT + ↑ | L2 + ↑ |
+| Saran wrap | Q + A | Comma + ← | LT + ← | L2 + ← |
 | No-hander | Q + E + W | Comma + period + ↑ | LT + RT + ↑ | L2 + R2 + ↑ |
 | Tailwhip | Q + E + A | Comma + period + ← | LT + RT + ← | L2 + R2 + ← |
 | Superman | Q + E + S | Comma + period + ↓ | LT + RT + ↓ | L2 + R2 + ↓ |
 
-## Speed and style
+## Combos and points
 
-Each run caps the slower rider’s raw time at **2.250 seconds** above the faster rider’s time. Each judged jump then saves up to **1.500 seconds**. The lowest combined adjusted time wins. Run two breaks a tie. If both runs tie, the race is a dead heat.
+- **Combo.** Every trick makes the next one worth 0.1 more, up to ×2.5. On the ground a combo lives for 3.6 seconds. A hop with a trick fills the bar again. An empty bar, a crash or a landing without a trick ends it.
+- **New.** The first time you do a trick in a run pays double. The same trick again pays less each time, so mix them. On the last three jumps everything is new once more, so a run is never over early.
+- **Named combos.** Nine pairs of tricks in one jump have a name, such as Truckdriver (360 and Barspin) or Flipwhip (Backflip and Tailwhip). Each pays 250 to 400 extra once per run, once more on the last three jumps, and gives you a boost. The menu keeps count of the ones you have found.
+- **Landings.** Perfect pays ×2 and gives a boost, Clean ×1.5, Landed ×1 and Sketchy ×0.5. A crash pays nothing and slows you down. Easy always pays ×1.
+- **Jumps.** The two big yellow ramps pay most, then the wooden ramps, then the dirt kickers. A hop pays least.
+- **The line.** The first rider across the line gets 5 percent of their trick points on top, and 2 percent more for every second of the lead, up to 10 percent.
 
-Both riders use the same trick scores. Execution adds or subtracts up to 10 points. Repeating a trick on the two yellow ramps in one run costs 50 points. Turquoise ramps never count toward repeats. Each point saves 0.01 seconds. An incomplete trick earns zero. The format draws on the [Crankworx Speed & Style rulebook](https://s3-us-west-2.amazonaws.com/website.crankworx/downloads/documents/rulebook/Crankworx_Competition_Rulebook.pdf#page=23).
+**How to play** in the menu lists every trick, combo and landing.
 
 ## Off the trail
 
 - Open **Riders & bikes** to inspect either rider in **Face** or **Bike** view, or select **Lineup** to see both riders and their corgis. In **Meet the pups**, look for Shuki’s wide white blaze and blue collar and Taco’s narrow blaze and red collar.
-- Sound starts after an interaction. In **Settings**, adjust bike effects and music separately or pick **Low Gravity**, **Neon Summit** or **High Line**. Run two advances to the next track. Press **M** or tap the song title during the race to skip.
-- Choose **Balanced** graphics for slower devices. The game respects the browser’s reduced motion preference.
+- Your best run, best jump and named combos are kept on your device.
+- Sound starts after an interaction. In **Settings**, adjust bike effects and music separately or pick **Low Gravity**, **Neon Summit** or **High Line**. Run two advances to the next track. Press **M** or the **♫** button during the race to skip.
+- **High** graphics render with image-based light, shadows, reflections, ambient occlusion, motion blur, bloom and temporal anti-aliasing. Choose **Balanced** for slower devices. If your graphics card falls behind, the game lowers its resolution instead of dropping frames, and switches to Balanced for the next run if that is not enough. It respects the browser’s reduced motion preference.
 
 ## Run locally
 
@@ -90,4 +117,4 @@ pnpm test
 pnpm run build
 ```
 
-The static site in `docs/` uses relative URLs. No API keys or accounts are required. [Three.js](docs/THREE-LICENSE.txt) renders the procedural models and terrain. The [audio notes and source](assets/ridge-rivals/AUDIO.md) cover the synthesized SuperCollider bike effects and original instrumentals rendered locally with YuE2.
+The static site in `docs/` uses relative URLs. No API keys or accounts are required. [Three.js](docs/THREE-LICENSE.txt) loads the models and prepares materials and meshes; the render passes are written for this game. The [audio notes and source](assets/ridge-rivals/AUDIO.md) cover the synthesized SuperCollider bike effects, the trick sounds and original instrumentals rendered locally with YuE2.

@@ -36,4 +36,16 @@ To master a music track, pass the track name and corresponding 48 kHz stereo FLA
 python3 render.py ./audio --track low-gravity --music /path/to/render.flac
 ```
 
+## Tricks and people
+
+Eight more sounds (`wood`, `glass`, `shine`, `thump`, `push`, `catch`, `tumble` and `cheer`) are made of sines and noise by [tricks.py](tricks.py). There are no recordings here either. Every new trick in a jump plays one step higher on a five-note scale, Preston on a wooden bar and Yuki on a glass one. The game tunes the notes to the key of the current track, so a new track needs its `root`, `bpm`, `start` and `beat` in `audio.mjs`.
+
+To rebuild them, install numpy and run the following command from this directory.
+
+```sh
+python3 tricks.py ./audio
+```
+
+## Replacing a track
+
 The game includes all three finished MP3s. A regenerated performance can differ, so check the beat alignment and listen to the whole mix before replacing it.
