@@ -17,7 +17,7 @@ function stage() {
     state='running';destination=node();get currentTime(){return seen.now;}
     createGain(){return node();}createStereoPanner(){return node();}createBiquadFilter(){return node();}createDelay(){const n=node();seen.echoes.push(n.delayTime);return n;}createDynamicsCompressor(){return node();}
     createBufferSource(){const s=Object.assign(node(),{playbackRate:param(1),start(at){if(s.loop){seen.loops++;seen.rolling.push({name:s.buffer.name,level:s.to.gain,through:s.to.to});}else seen.shots.push({name:s.buffer.name,at,rate:s.playbackRate.value,level:s.to.gain.value,end:at+s.buffer.duration/s.playbackRate.value});},stop(at){const q=seen.shots.at(-1);if(q&&!s.loop)q.end=Math.min(q.end,at);}});return s;}
-    async decodeAudioData(data){return {name:data.name,duration:1};}
+    async decodeAudioData(data){return {name:data.name,duration:TRACKS.some(t=>t.id===data.name)?105:1};}
     async resume(){}async close(){this.state='closed';}
   }
   globalThis.window={AudioContext:Sound};
@@ -44,6 +44,48 @@ test('every sound the game asks for is there, and the new ones are small',()=>{
   const size=['wood','glass','shine','thump','push','catch','tumble','cheer'].reduce((n,f)=>n+readFileSync(new URL(f+'.wav',folder)).length,0);
   assert.ok(size<700000,'new sounds together: '+size);
 });
+test('the five songs load on demand and skip in a circle, including the two rider songs',async()=>{
+  const seen=stage(),audio=createAudio('/audio/'),asked=[],realFetch=globalThis.fetch;
+  globalThis.fetch=(url,opts)=>{if(url.endsWith('.mp3'))asked.push(url);return realFetch(url,opts);};
+  assert.deepEqual(TRACKS.map(t=>t.id),['low-gravity','neon-summit','high-line','full-send','sparkle-crown']);
+  audio.selectTrack(3);assert.equal(asked.length,0);
+  audio.unlock();await settle();
+  assert.equal(audio.trackState(),'Playing');
+  assert.deepEqual(asked,['/audio/full-send.mp3']);
+  const first=seen.rolling.find(q=>q.name==='full-send');
+  assert.equal(first.level.value,TRACKS[3].level);
+  assert.equal(audio.nextTrack(),4);assert.equal(audio.trackState(),'Loading…');
+  assert.equal(first.level.value,TRACKS[3].level,'first song continues during the next download');
+  await settle();assert.equal(first.level.value,0);
+  assert.equal(seen.rolling.at(-1).name,'sparkle-crown');
+  assert.equal(audio.nextTrack(),0);await settle();assert.equal(seen.rolling.at(-1).name,'low-gravity');
+  assert.equal(audio.selectTrack(99),0);assert.equal(asked.length,3);
+  audio.dispose();
+});
+test('muted music stays off the network and paused previews respect tab visibility',async()=>{
+  const seen=stage(),audio=createAudio('/audio/'),asked=[],realFetch=globalThis.fetch;
+  globalThis.fetch=(url,opts)=>{if(url.endsWith('.mp3'))asked.push(url);return realFetch(url,opts);};
+  audio.levels(.8,0);audio.unlock();audio.selectTrack(4);await settle();
+  assert.equal(audio.trackState(),'Muted');assert.deepEqual(asked,[]);
+  audio.levels(.8,.5);await settle();assert.deepEqual(asked,['/audio/sparkle-crown.mp3']);
+  const master=seen.rolling.at(-1).through.to.to;
+  audio.update(newRun(),'paused',true,0);assert.equal(master.gain.value,0);
+  audio.preview(true);assert.ok(master.gain.value>0);
+  document.hidden=true;audio.preview(true);assert.equal(master.gain.value,0);
+  document.hidden=false;audio.preview(false);assert.equal(master.gain.value,0);
+  audio.dispose();
+});
+test('a superseded song cannot start after a quick second choice',async()=>{
+  const seen=stage(),audio=createAudio('/audio/'),normal=globalThis.fetch;
+  let finish;
+  globalThis.fetch=(url,options)=>url.endsWith('full-send.mp3')?
+    new Promise(resolve=>{finish=()=>resolve(normal(url,options));}):normal(url,options);
+  audio.selectTrack(3);audio.unlock();audio.selectTrack(4);
+  await settle();finish();await settle();
+  assert.equal(audio.trackIndex(),4);assert.equal(audio.trackState(),'Playing');
+  assert.deepEqual(seen.rolling.filter(q=>TRACKS.some(t=>q.name===t.id)).map(q=>q.name),['sparkle-crown']);
+  audio.dispose();
+});
 test('nothing is scheduled while nothing changes',async()=>{
   const {seen,riders,frame}=await race();
   for(const r of riders)Object.assign(r,{speed:15,gas:1});
@@ -53,7 +95,7 @@ test('nothing is scheduled while nothing changes',async()=>{
   frame('paused');const paused=seen.calls;for(let i=0;i<300;i++)frame('paused');assert.equal(seen.calls,paused);
 });
 test('each new trick answers with a higher note of the track\'s own scale',async()=>{
-  for(let track=0;track<3;track++){
+  for(let track=0;track<TRACKS.length;track++){
     const {seen,riders:[r],frame}=await race(false,track);r.s=100;
     jump(r,[]);frame();seen.shots.length=0;let last=0;
     for(const id of [0,2,4,6]){
@@ -81,14 +123,14 @@ test('air rushes past in flips and spins, faster turns sound higher, and it is s
   Object.assign(r,{air:0});frame();assert.equal(rush.level.value,0);
 });
 test('the echo of the very first big jump is in time with the music',async()=>{
-  for(let track=0;track<3;track++){
+  for(let track=0;track<TRACKS.length;track++){
     // The first picture of a jump can still say that nobody has flown yet.
     const {seen,riders:[r],frame}=await race(false,track);Object.assign(r,{s:100,speed:16});frame();Object.assign(r,{air:.001,from:100,to:135,flown:0});frame();Object.assign(r,{air:.2,s:107,flown:.4});frame();
     assert.ok(Math.abs(seen.echoes[0].value-45/TRACKS[track].bpm)<1e-9,'echo after '+seen.echoes[0].value);
   }
 });
 test('a long combo never climbs out of the ears',async()=>{
-  for(let track=0;track<3;track++){
+  for(let track=0;track<TRACKS.length;track++){
     const {seen,riders:[r],frame}=await race(false,track);r.s=100;const top=[];
     for(let k=0;k<24;k++){for(const id of [0,2,3,4,6,7,11]){if(!r.air)jump(r,[id]);else{r.list.push({id,n:1,hold:0});r.count++;}const from=seen.shots.length;frame();top.push(...seen.shots.slice(from).filter(s=>s.name==='wood').map(s=>1046.5*s.rate));}land(r);frame();}
     assert.ok(Math.max(...top)<2100,'highest note '+Math.max(...top));assert.ok(Math.min(...top)>240,'lowest note '+Math.min(...top));

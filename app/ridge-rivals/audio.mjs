@@ -8,12 +8,14 @@ const rolling = ['dirt','air','chain','hub','scrub'];
 const effects = [...rolling,'landing','sweep','bell','wood','glass','shine','thump','push','catch','tumble','cheer'];
 const unit = n => Math.max(0,Math.min(1,n));
 // root: semitones from the C6 of the samples. start: where on its scale a combo
-// begins: all three between B4 and C5. beat: seconds from the start of the loop
-// to its first beat. level: evens out how loud the three were mastered.
+// begins. beat: seconds from the start of the loop to its first beat.
+// Keep the original three indices stable for players with a saved soundtrack.
 export const TRACKS = [
   {id:'low-gravity',name:'Low Gravity',genre:'Hip-hop',root:-16,start:2,bpm:144,beat:.08,level:1.16},
   {id:'neon-summit',name:'Neon Summit',genre:'K-pop',root:-13,start:0,bpm:132,beat:-.025,level:1.06},
   {id:'high-line',name:'High Line',genre:'Skate punk',root:-10,start:-1,bpm:150,beat:.085,level:1},
+  {id:'full-send',name:'Full Send',rider:'Preston',genre:'Hip-hop',root:-9,start:-1,bpm:101.01,beat:.28,level:1.05},
+  {id:'sparkle-crown',name:'Sparkle Crown',rider:'Yuki',genre:'Pop',root:-14,start:1,bpm:89.15,beat:.01,level:1.04},
 ];
 const FIVE=[0,2,4,7,9],scale=n=>FIVE[(n+5)%5]+12*Math.floor(n/5);
 // The tricks of a jump climb this scale step by step. The higher the multiplier
@@ -31,10 +33,10 @@ const danger=r=>r.chain<2||r.raw!==null?0:r.air>0?r.list.length?0:unit((r.air-.3
 // Single sounds at the same time. Beyond that small ones are left out.
 const VOICES=26;
 
-export function createAudio(baseURL) {
+export function createAudio(baseURL, onTrack=()=>{}) {
   let ctx, master, fx, stage, song, thin, closed=false, volume=.80, music=.45;
   let phase='lobby', lastBeat=0, voices=[], cheered=-9, loud=0, finale=null;
-  let selected=0, playing=null, pending=null;
+  let selected=0, playing=null, pending=null, preview=false;
   const samples={}, bikes=[], crowd=[];
   const previous=new WeakMap();
   // Only schedule changes the listener could hear. Smooth small simulation
@@ -95,11 +97,16 @@ export function createAudio(baseURL) {
     sound.source.stop(voices.at(-1).to=to);
   }
   // Where the music is, counted in parts of a beat.
-  const count=parts=>playing?(ctx.currentTime-playing.since-key().beat)*key().bpm/60*parts:ctx.currentTime*2.4*parts;
+  const count=parts=>{
+    if(!playing)return ctx.currentTime*2.4*parts;
+    // A complete song can end between beats. Sync again at the loop point.
+    const elapsed=(ctx.currentTime-playing.since)%playing.source.buffer.duration;
+    return (elapsed-key().beat)*key().bpm/60*parts;
+  };
   function mix() {
     if(!ctx || closed) return;
-    slide(master.gain,phase==='paused' || document.hidden ? 0 : .95,.016);
-    slide(fx.gain,volume*.76);
+    slide(master.gain,(phase==='paused'&&!preview)||document.hidden ? 0 : .95,.016);
+    slide(fx.gain,phase==='paused'?0:volume*.76);
     slide(song.gain,music*(phase==='race'?.92:.68),.1);
     // Whoever starts again or leaves for the menu takes the applause along.
     slide(stage.gain,phase==='lobby'||phase==='countdown'?0:1,.12);
@@ -134,7 +141,7 @@ export function createAudio(baseURL) {
     } catch(error) {
       if(!closed && !request?.signal.aborted) console.warn('Ridge Rivals audio unavailable',file,error);
     } finally {
-      if(request===pending) pending=null;
+      if(request&&request===pending){pending=null;if(!closed)onTrack();}
     }
   }
   function selectTrack(index) {
@@ -143,7 +150,7 @@ export function createAudio(baseURL) {
     selected=index;
     pending?.abort();
     pending=null;
-    if(ctx && playing?.index!==selected) {
+    if(ctx && music>0 && playing?.index!==selected) {
       pending=new AbortController();
       load('music',TRACKS[selected].id+'.mp3',pending);
     }
@@ -181,6 +188,7 @@ export function createAudio(baseURL) {
         bikes.push({bus,pan:pan.pan,filter,tune,echo:echo.delayTime,send:send.gain,rider:null,lift:0});
         crowd.push(side(stage,i?.45:-.45));
       }
+      ctx.onstatechange=onTrack;
       document.addEventListener('visibilitychange',mix);
       mix();
       for(const name of effects) load(name,name+'.wav');
@@ -416,10 +424,23 @@ export function createAudio(baseURL) {
   return {
     unlock, update, selectTrack,
     trackIndex() {return selected;},
+    trackState() {
+      if(!music)return 'Muted';
+      if(!ctx||ctx.state!=='running')return 'Tap a track to play';
+      if(pending)return 'Loading…';
+      return playing?.index===selected?'Playing':'Unavailable · tap to retry';
+    },
+    preview(on) {preview=on;mix();},
     /** The browser holds the sound back until somebody presses a key or clicks. */
     silent() {return !!ctx && ctx.state!=='running';},
     nextTrack() {return selectTrack((selected+1)%TRACKS.length);},
-    levels(effectsLevel,musicLevel) {volume=unit(effectsLevel); music=unit(musicLevel); mix();},
+    levels(effectsLevel,musicLevel) {
+      const muted=!music;
+      volume=unit(effectsLevel);music=unit(musicLevel);
+      if(!music&&pending){pending.abort();pending=null;}
+      if(muted&&music)selectTrack(selected);
+      mix();
+    },
     /** Before the phase becomes swap or results: {won: a player (not the CPU) has won, best: a best run was beaten}. */
     ending(how) {finale=how;},
     /** A small prize for player i in the middle of a run: the best jump ever. */
@@ -431,6 +452,7 @@ export function createAudio(baseURL) {
     },
     dispose() {
       closed=true;
+      if(ctx)ctx.onstatechange=null;
       pending?.abort();
       document.removeEventListener('visibilitychange',mix);
       if(ctx) ctx.close().catch(()=>{});

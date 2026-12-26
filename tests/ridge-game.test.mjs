@@ -140,6 +140,25 @@ function page(pads=[],{kept={},make,touch=false}={}) {
     close(){stop();for(const f of [...timers])f();for(const [name,[on,old]] of Object.entries(was))if(old)Object.defineProperty(on,name,old);else delete on[name];}};
 }
 const controller=(index,id='Xbox Wireless Controller')=>({index,id,mapping:'standard',connected:true,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({value:0,pressed:false}))});
+test('music is available in the lobby and both track and rotation preferences survive a reload',()=>{
+  const kept={},p=page([],{kept});
+  try{
+    assert.match(p.html(),/data-action="playlist"/);
+    p.click('playlist');
+    assert.equal(p.html().match(/data-action="song"/g).length,5);
+    assert.match(p.html(),/data-value="3" aria-pressed="true"/);
+    p.click('song','4');p.click('rotate','Same track');p.click('back');
+    assert.match(p.html(),/Music, Sparkle Crown/);
+  }finally{p.close();}
+  const next=page([],{kept});
+  try{
+    next.click('settings');
+    assert.match(next.html(),/data-value="4" aria-pressed="true"/);
+    assert.match(next.html(),/data-value="Same track"[^>]*aria-pressed="true"/);
+  }finally{next.close();}
+  const old=page([],{kept:{'ridge-track':'0'}});
+  try{assert.match(old.html(),/Music, Low Gravity/);}finally{old.close();}
+});
 test('a seat picked by hand stays, also when a second controller waits for one',()=>{
   const pads=[null,null],p=page(pads);
   try{

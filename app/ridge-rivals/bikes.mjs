@@ -1,5 +1,5 @@
-// The two mountain bikes: Preston's KESTREL Talon, a brushed aluminium
-// full-suspension trail bike, and Yuki's PAWPRINT Zoomie, a slate blue hardtail.
+// The two mountain bikes: Preston's Transition Ripcord, a brushed aluminium
+// full-suspension trail bike, and Yuki's Prevelo, a matte graphite hardtail.
 // Modelled in work/aaa/art/bikes. Every part of both bikes shares one material:
 // a palette slot per vertex picks its finish, two tiny maps give metal its brush
 // lines and rubber its grain, and baked masks say where trail dirt collects.
@@ -131,6 +131,175 @@ function joint(mover,part,still) {
 }
 const group=(parent,x=0,y=0,z=0)=>{const g=new T.Group();g.position.set(x,y,z);parent.add(g);return g;};
 
+// The pack has raised lettering, even on the cranks, bars and saddle. Strip those faces
+// before fusing the parts. Match by finish and position so the order in the pack is immaterial.
+function removePrint(g,match) {
+  const {position:p,aPal}=g.attributes,index=g.index.array;
+  let n=0;
+  for(let i=0;i<index.length;i+=3){
+    const v=index[i];
+    if(match(Math.round(aPal.getX(v)),Math.abs(p.getX(v)),p.getY(v),p.getZ(v)))continue;
+    index[n++]=v;index[n++]=index[i+1];index[n++]=index[i+2];
+  }
+  // Keep unused decal vertices out of the fused buffers and the shadow simplifier.
+  const map=new Uint32Array(p.count);
+  for(let i=0;i<n;i++)map[index[i]]=1;
+  let count=0;
+  for(let i=0;i<map.length;i++)if(map[i])map[i]=++count;
+  for(const [key,{array,itemSize:k,normalized}] of Object.entries(g.attributes)){
+    for(let i=0;i<map.length;i++)if(map[i]&&map[i]!==i+1){
+      const to=(map[i]-1)*k;
+      for(let j=0;j<k;j++)array[to+j]=array[i*k+j];
+    }
+    g.setAttribute(key,new T.BufferAttribute(array.subarray(0,k*count),k,normalized));
+  }
+  for(let i=0;i<n;i++)index[i]=map[index[i]]-1;
+  g.setIndex(new T.BufferAttribute(index.subarray(0,n),1));
+}
+
+// Convex pen strokes. Dimensions here are in tenths of the capital height.
+// Slant and tracking are separate so even the small model lettering stays open.
+const rect=(x,y,w,h)=>[x,y,x+w,y,x+w,y+h,x,y+h],stem=rect(0,0,2.5,10);
+const bowl=[[0,10,7,10,8.5,8.5,6,7.7,0,7.7],[6,7.7,8.5,8.5,8.5,5.1,6,5.8],[0,5.8,6,5.8,8.5,5.1,7,3.6,0,3.6]];
+const letters={
+  T:[rect(0,7.6,8.5,2.4),rect(3,0,2.5,7.6)],
+  R:[...bowl,rect(0,0,2.5,3.6),rect(0,5.8,2.5,1.9),[3.3,3.6,6.3,3.6,8.8,0,5.7,0]],
+  A:[[0,0,3.4,10,5,10,5,7.6,2.6,0],[5,7.6,5,10,6.6,10,10,0,7.4,0],[3.389,2.5,4.052,4.6,5.948,4.6,6.611,2.5]],
+  N:[stem,[2.5,10,6.5,4.3,6.5,0,2.5,5.7],rect(6.5,0,2.5,10)],
+  S:[[0,8.4,1.6,10,8.2,10,8.2,7.7,2.5,7.7],[0,8.4,2.5,7.7,2.5,6.1,0,5.5],
+     [0,5.5,2.5,6.1,6.7,6.1,8.3,4.5,5.8,3.9,1.6,3.9],[5.8,3.9,8.3,4.5,8.3,1.6,5.8,2.3],[0,2.3,5.8,2.3,8.3,1.6,6.7,0,0,0]],
+  I:[stem],
+  O:[[0,8.3,1.7,10,7.3,10,9,8.3,6.5,7.6,2.5,7.6],[0,8.3,2.5,7.6,2.5,2.4,0,1.7],
+     [6.5,7.6,9,8.3,9,1.7,6.5,2.4],[0,1.7,2.5,2.4,6.5,2.4,9,1.7,7.3,0,1.7,0]],
+  P:[...bowl,rect(0,0,2.5,3.6),rect(0,5.8,2.5,1.9)],
+  C:[[0,8.3,1.7,10,8,10,8,7.6,2.5,7.6],[0,8.3,2.5,7.6,2.5,2.4,0,1.7],[0,1.7,2.5,2.4,8,2.4,8,0,1.7,0]],
+  D:[stem,[2.5,10,6.8,10,9,7.8,6.5,7.6,2.5,7.6],[6.5,7.6,9,7.8,9,2.2,6.5,2.4],[2.5,2.4,6.5,2.4,9,2.2,6.8,0,2.5,0]]
+};
+// The Prevelo wordmark uses lighter, upright lettering with round counters.
+const round=(cx,cy,rx,ry,from,to,n)=>Array.from({length:n},(_,j)=>{
+  const point=(k,d)=>[cx+(rx-d)*Math.cos(from+(to-from)*k/n),cy+(ry-d)*Math.sin(from+(to-from)*k/n)];
+  return [...point(j,0),...point(j+1,0),...point(j+1,1.85),...point(j,1.85)];
+});
+const loop=[rect(0,0,1.85,10),rect(1.85,8.15,2.75,1.85),rect(1.85,3.45,2.75,1.85),...round(4.6,6.725,3.4,3.275,-Math.PI/2,Math.PI/2,8)];
+const upright={
+  P:loop,R:[...loop,[3.65,3.45,5.88,3.64,8.4,0,6.05,0]],
+  E:[rect(0,0,1.85,10),rect(1.85,8.15,5.9,1.85),rect(1.85,4.1,5.1,1.8),rect(1.85,0,5.9,1.85)],
+  V:[[0,10,2.1,10,4.8,2.9,4.8,0,3.95,0],[4.8,2.9,7.5,10,9.6,10,5.65,0,4.8,0]],
+  L:[rect(0,0,1.85,10),rect(1.85,0,5.7,1.85)],O:round(5,5,5,5,0,tau,20)
+};
+function word(text,width,height,shear,space,font=letters) {
+  let pen=0;const strokes=[];
+  for(const char of text){
+    let right=0;
+    for(const path of font[char])strokes.push(path.map((q,i)=>{if(i%2)return q-5;right=Math.max(right,q);return q+pen;}));
+    pen+=right+space;
+  }
+  const w=pen-space;
+  return strokes.map(path=>path.map((q,i)=>i%2?q*height/10:(q/w-.5)*width+path[i+1]*height*shear/10));
+}
+
+// Clip every stroke against the actual tube triangles in a local 2D projection.
+// Barycentric interpolation gives the printed film the tube's exact contour,
+// brushed finish direction, occlusion and dirt. Generated just once per LOD.
+function framePrint(g,slot,yuki,low) {
+  const {position,normal,uv,color,aPal}=g.attributes,index=g.index.array,paint=slot('paint');
+  const pos=[],norm=[],tex=[],mask=[],pal=[],tri=[];
+  function apply(strokes,y,z,slope,side,finish){
+    const cos=1/Math.hypot(1,slope),sin=cos*slope,dist=low?.0007:side?.00034:.00085;
+    const all=strokes.map(path=>{
+      const xy=[];for(let i=0;i<path.length;i+=2)xy.push([path[i],path[i+1]]);
+      const x=xy.map(v=>v[0]),y=xy.map(v=>v[1]);
+      return {xy,left:Math.min(...x),right:Math.max(...x),bottom:Math.min(...y),top:Math.max(...y)};
+    });
+    const project=i=>{
+      const X=position.getX(i),Y=position.getY(i)-y,Z=position.getZ(i)-z;
+      return side?[side*(sin*Y-cos*Z),cos*Y+sin*Z,side*X]:[-X,cos*Y+sin*Z,sin*Y-cos*Z];
+    };
+    const edge=(a,b,p)=>(b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]);
+    const clip=(line,a,b)=>{
+      const next=[];let p=line.at(-1),d=edge(a,b,p);
+      for(const q of line){
+        const e=edge(a,b,q);
+        if((d<0)!==(e<0)){const t=d/(d-e);next.push([p[0]+t*(q[0]-p[0]),p[1]+t*(q[1]-p[1])]);}
+        if(e>=0)next.push(q);
+        p=q;d=e;
+      }
+      return next;
+    };
+    for(let i=0;i<index.length;i+=3){
+      const a=index[i];if(Math.round(aPal.getX(a))!==paint)continue;
+      const b=index[i+1],c=index[i+2],A=project(a),B=project(b),C=project(c);
+      const area=edge(A,B,C);
+      if(area<=1e-10||A[2]+B[2]+C[2]<.028)continue;
+      const x0=Math.min(A[0],B[0],C[0]),x1=Math.max(A[0],B[0],C[0]),y0=Math.min(A[1],B[1],C[1]),y1=Math.max(A[1],B[1],C[1]);
+      if(x0>.23||x1<-.23||y0>.025||y1<-.025)continue;
+      for(const s of all){
+        if(s.left>x1||s.right<x0||s.bottom>y1||s.top<y0)continue;
+        let line=clip(s.xy,A,B);if(line.length<3)continue;
+        line=clip(line,B,C);if(line.length<3)continue;
+        line=clip(line,C,A);if(line.length<3)continue;
+        const base=pal.length;
+        for(const p of line){
+          const u=edge(B,C,p)/area,v=edge(C,A,p)/area,w=1-u-v;
+          const mix=(attr,j)=>{const r=attr.array,k=attr.itemSize;return r[k*a+j]*u+r[k*b+j]*v+r[k*c+j]*w;};
+          for(let j=0;j<3;j++){
+            const n=mix(normal,j);norm.push(Math.round(n));pos.push(mix(position,j)+n*dist/32767);
+          }
+          norm.push(0);tex.push(mix(uv,0),mix(uv,1));pal.push(finish);
+          for(let j=0;j<4;j++)mask.push(Math.round(mix(color,j)));
+        }
+        for(let j=2;j<line.length;j++){
+          const winding=edge(line[0],line[j-1],line[j]);
+          if(winding>1e-12)tri.push(base,base+j-1,base+j);
+          if(winding< -1e-12)tri.push(base,base+j,base+j-1);
+        }
+      }
+    }
+  }
+  const logo=yuki?word('PREVELO',.328,.036,0,1.4,upright):word('TRANSITION',.391,.034,.245,1.16);
+  for(const side of [-1,1]){
+    if(yuki)apply(logo,.577,-.15,.958,side,slot('graphic'));
+    else{
+      apply(logo,.600,-.142,.835,side,slot('graphic'));
+      if(!low)apply(word('RIPCORD',.089,.011,.24,1.6),.700,.106,.311,side,slot('graphic'));
+    }
+  }
+  if(!low){
+    // Joined T and R under one stroke, and the split, silver Prevelo crest.
+    // Measured in millimetres in the plane perpendicular to the head tube.
+    const badge=yuki?[-1,1].flatMap(d=>[
+      [0,8,22*d,19,16*d,8,0,0],[0,-4,13*d,3,0,-19]
+    ]):[
+      [-23,5,-23,11,19,11,14,5],[-15,5,-8,5,-8,-11,-15,-11],
+      [14,5,19,11,21,9,21,1,14,1],[-2,1,21,1,19,-1,-2,-1],[-2,-1,19,-1,21,-4,-2,-4],
+      [-2,-4,5,-4,5,-11,-2,-11],[14,-4,21,-4,21,-11,14,-11]
+    ];
+    const h=yuki?.821:.836;
+    apply(badge.map(path=>path.map(v=>v/1000)),h,-.548+(h-.375)*.35,.35,0,slot(yuki?'alu':'gloss'));
+  }
+  const decal=new T.BufferGeometry();
+  for(const [key,data] of Object.entries({position:pos,normal:norm,uv:tex,color:mask,aPal:pal})){
+    const attr=g.attributes[key];decal.setAttribute(key,new T.BufferAttribute(new attr.array.constructor(data),attr.itemSize,attr.normalized));
+  }
+  decal.setIndex(tri);return {g:decal};
+}
+
+function personalize(meshes,info,slot,name) {
+  const yuki=name==='yuki',frame=meshes[name+'_frame'],far=meshes[name+'_frame_1'];
+  const graphic=slot('graphic'),badge=slot(yuki?'alu':'gloss'),saddle=slot(yuki?'blue':'satin'),alu=slot('alu');
+  removePrint(frame,(m,x,y,z)=>m===graphic||(m===badge&&z<-.40)||(m===saddle&&z>.31&&y>.84));
+  removePrint(far,m=>m===graphic);
+  removePrint(meshes[name+'_front'],(m,x,y)=>y>.91&&x<.13&&(m===alu||m===slot('blue')));
+  removePrint(meshes[name+'_crank'],(m,x)=>m===slot('label')||m===alu&&x>.088);
+  if(yuki){
+    info.look[slot('paint')]=['#494d51',.54,.10,.21,3];
+    info.look[graphic]=['#111215',.38,.15,.22,3];
+    info.look[slot('blue')]=['#3a3b3d',.30,1,.32,1];
+    info.look[slot('red')]=['#e42226',.34,.65,.36,1];
+  }
+  return [framePrint(frame,slot,yuki,false),framePrint(far,slot,yuki,true)];
+}
+
 export async function loadBikes(kit) {
   const [{meshes,meta},metal,grain,grime]=await Promise.all([
     kit.assets.pack('models/bikes.rrm'),
@@ -139,6 +308,7 @@ export async function loadBikes(kit) {
   const models={},slot=n=>meta.palette.indexOf(n),ball=new T.Sphere(new T.Vector3(),2.3);let base;
   const defines={LEAST:'.64',RR_SLOTS:String(meta.palette.length),RR_SPOKE:slot('spoke').toFixed(1),RR_NIPPLE:slot('nipple').toFixed(1),RR_TREAD:String(slot('tread'))};
   for(const [name,info] of Object.entries(meta.bikes)){
+    const [decals,lightDecals]=personalize(meshes,info,slot,name);
     const uniforms={
       uInk:{value:info.look.map(([color,,,coat])=>linear(color,coat>.8?.07:.13))},
       uFinish:{value:info.look.map(([,rough,metalness,coat,relief])=>new T.Vector4(rough,metalness,coat,relief))},
@@ -152,7 +322,8 @@ export async function loadBikes(kit) {
     const paint=base?kit.surface.variant(base,uniforms):(base=kit.surface({name:'bike',masks:true,clearcoat:1,dynamic:true,...LOOK,uniforms,defines}));
     const level=end=>[...PARTS,...Array.from({length:count},(_,i)=>i%2?'link_in':'link')].map((p,i)=>({g:meshes[`${name}_${p}${end}`],add:{aPal:32*i}}));
     // The light one is good enough for every shadow.
-    const parts=level(''),light=level('_1'),near=fuse(parts)(),dark=shades(kit,light,fuse(light),{to:2}),far=dark[0][1];near.boundingSphere=far.boundingSphere=ball;
+    const parts=level('').concat(decals),light=level('_1').concat(lightDecals),near=fuse(parts)(),dark=shades(kit,light,fuse(light),{to:2}),far=dark[0][1];near.boundingSphere=far.boundingSphere=ball;
+    info.tris=[near.drawRange.count/3,far.drawRange.count/3];
     models[name]={paint,near,far,shades:dark};spend(parts);spend(light);
   }
 

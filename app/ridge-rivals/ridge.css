@@ -1,4 +1,6 @@
 .rr{--dark:#071b30;--gold:#ddff31;--p1:#45e6ff;--p2:#ff94c4;--sub:#c5d8e6;--plate:#071b30e8;--heavy:'Arial Black','Helvetica Neue',Arial,sans-serif;position:fixed;inset:0;width:100%;height:100dvh;overflow:hidden;background:var(--dark);color:#fff;font:500 15px/1.35 Arial,Helvetica,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;isolation:isolate}
+.rr:fullscreen{width:100%;height:100%;inset:0}
+.rr:-webkit-full-screen{width:100%;height:100%;inset:0}
 .rr *{box-sizing:border-box}
 .rr canvas,.rr-ui,.rr-intro,.rr-dim,.rr-hud{display:block;position:absolute;inset:0;width:100%;height:100%}
 .rr canvas{transition:opacity .45s}
@@ -16,8 +18,10 @@
 .rr svg{display:inline-block;vertical-align:middle;height:1em;overflow:visible}
 .rr .Preston{--accent:var(--p1)}
 .rr .Yuki{--accent:var(--p2)}
-.rr-badge{display:inline-block;flex:none;vertical-align:middle;width:40px;height:40px;border:2px solid var(--accent);background:var(--portraits) 0 0/200% 100% no-repeat #143147;border-radius:50%}
-.rr-badge.Yuki{background-position:100% 0}
+/* Both badges show the very same faces as the cover with no extra download.
+   Square crops of the 1672 × 941 artwork: (966,23,268) and (1223,174,254). */
+.rr-badge{display:inline-block;flex:none;vertical-align:middle;width:40px;height:40px;border:2px solid var(--accent);background:var(--cover) 68.803% 3.418%/623.881% auto no-repeat #143147;border-radius:50%}
+.rr-badge.Yuki{background-position:86.248% 25.328%;background-size:658.268% auto}
 /* A key, a button or a stick, wherever one is named. */
 .rr kbd{display:inline-block;min-width:1.75em;padding:.1em .45em;border-radius:.32em;background:#f2fafd;color:#0b2236;font:800 .94em/1.4 Arial,Helvetica,sans-serif;text-align:center;white-space:nowrap;box-shadow:0 .15em 0 #86a9bd}
 .rr kbd svg{height:.78em;margin-top:-.14em}
@@ -35,11 +39,26 @@
 .rr p{margin:7px 0 10px;color:#d3e4ed;font-size:14px;line-height:1.45}
 .rr .rr-warning{color:#ffb179;font-weight:700}
 
+/* The canvas and the controls travel into full screen together. */
+.rr-actions{display:flex;align-items:stretch;gap:8px}
+.rr-intro>.rr-actions{position:absolute;top:max(3%,env(safe-area-inset-top));right:max(3%,env(safe-area-inset-right))}
+.rr-card>.rr-actions{position:absolute;top:30px;right:28px}
+.rr-card>.rr-actions .rr-radio b{display:none}
+.rr-card>.rr-actions .rr-radio span{font-size:14px;color:#fff;text-transform:none;letter-spacing:0}
+.rr .rr-actions button,.rr .rr-full{display:flex;align-items:center;justify-content:center;gap:10px;min-height:43px;padding:8px 14px;background:#071b30ed;border-color:#c1eff354;box-shadow:0 2px 8px #071b3033}
+.rr .rr-actions button:hover,.rr .rr-full:hover,.rr .rr-tools button:hover{background:#224459;border-color:var(--gold)}
+.rr .rr-full svg,.rr-radio svg{width:20px;height:20px;color:var(--gold)}
+.rr-radio span{text-align:left;font-size:10px;letter-spacing:.08em;line-height:1.25;text-transform:uppercase;color:var(--sub)}
+.rr-radio b{display:block;font-size:14px;letter-spacing:0;color:white;text-transform:none}
+.rr-notice{position:absolute;top:10%;left:50%;transform:translateX(-50%);padding:12px 18px;background:var(--dark);border-radius:8px;text-align:center;box-shadow:0 2px 10px #0004;pointer-events:none}
+.rr-notice:empty{display:none}
+.rr-bike-name{position:absolute;top:max(3%,env(safe-area-inset-top));left:max(3%,env(safe-area-inset-left));display:flex;align-items:center;gap:10px;padding:7px 16px 7px 8px;border-radius:8px;background:#071b30ed;font-size:13px;font-weight:bold;color:var(--accent)}
+.rr-bike-name b{display:block;font:italic 900 18px var(--heavy);color:white;text-transform:uppercase;letter-spacing:-.04em}
 /* ---- the title */
 .rr-cover{position:absolute;inset:0;background:var(--cover) right top/auto min(100%,76vw) no-repeat,var(--dark)}
 .rr-intro{overflow:auto;background:linear-gradient(95deg,#061c2ffc,#061c2fe6 24%,#061c2fb8 34%,transparent 50%)}
 .rr-setup{width:clamp(345px,33vw,490px);margin-left:4.5vw;min-height:100%;display:flex;flex-direction:column;justify-content:center;padding:20px 0;position:relative}
-.rr h1{font-size:clamp(58px,min(8.2vw,11.2vh),126px);letter-spacing:-.081em;line-height:.78;transform:skewX(-6deg);margin:0 0 20px 5px;color:#fff;text-shadow:1px 5px 0 #112039}
+.rr h1{width:fit-content;font-size:clamp(58px,min(8.2vw,11.2vh),126px);letter-spacing:-.081em;line-height:.78;transform:skewX(-6deg);margin:0 0 20px 5px;color:#fff;text-shadow:1px 5px 0 #112039}
 .rr h1 span{display:block;color:var(--gold);margin-left:.09em}
 .rr-course{justify-content:space-between;padding:8px 0;border-block:1px solid #e0edff33;margin-bottom:10px}
 .rr-course b{font-size:19px;letter-spacing:-.04em}
@@ -91,10 +110,25 @@
 .rr th{color:#fff}
 .rr thead th{color:var(--gold);background:#041729;font-size:12px;text-transform:uppercase;letter-spacing:.05em}
 .rr-slider{display:grid;grid-template-columns:1fr auto;gap:10px;margin:26px 0}
-.rr-slider input{grid-column:1/-1;width:100%;accent-color:var(--gold)}
-.rr-playlist{display:flex;gap:7px}
-.rr-playlist button{flex:1;padding:12px 4px}
-.rr-playlist span{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.04em;opacity:.79;margin-bottom:4px}
+.rr-slider input{grid-column:1/-1;width:100%;min-width:0;margin:2px 0;accent-color:var(--gold)}
+.rr-settings{width:min(820px,100%)}
+.rr-set{display:grid;grid-template-columns:minmax(0,1.13fr) minmax(0,1fr);gap:0 30px}
+.rr-set>div{min-width:0}
+.rr-set .rr-full{width:100%}
+.rr-set .rr-slider,.rr-music .rr-slider{margin:18px 0 12px;gap:6px}
+.rr-playlist{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin:10px 0 14px}
+.rr .rr-playlist button{display:flex;align-items:center;gap:12px;min-height:56px;padding:6px 14px 6px 9px;text-align:left;line-height:1.25}
+.rr .rr-playlist button[aria-pressed=true]{background:#213d49;color:var(--gold);border-color:var(--gold);box-shadow:inset 3px 0 0 var(--gold)}
+.rr-playlist .rr-title{font-size:16px;margin-right:auto}
+.rr-playlist small{display:block;font-size:12px;color:var(--sub);font-weight:500;margin-top:2px}
+.rr-playlist .rr-disc{flex:none;display:grid;place-items:center;width:40px;height:40px;background:#0a2136;border-radius:50%;color:#a0dceb}
+.rr-disc svg{width:22px;height:20px}
+.rr-playlist button>svg{flex:none;width:20px;height:20px}
+.rr-song-status{font-size:12px;text-align:right;max-width:90px}
+.rr-listen{margin:0 3px;color:#abc3d6}
+.rr-set .rr-choose button,.rr-music .rr-choose button{white-space:nowrap;padding:9px 6px;font-size:13px}
+.rr-set .rr-choose small,.rr-music .rr-choose small{width:auto;min-width:48px}
+.rr .rr-music{width:min(500px,100%)}
 .rr-guide{width:min(1060px,100%)}
 .rr-guide>.rr-options{margin:14px 0 2px;gap:5px}
 .rr-guide>.rr-options button{padding:9px 4px}
@@ -260,8 +294,10 @@
 .rr-track i{position:absolute;left:0;top:50%;width:100%}
 .rr-track i::before{content:'';position:absolute;left:-.45em;top:-.72em;width:.9em;height:.9em;border-radius:50%;border:.16em solid #fff;background:var(--accent)}
 .rr-track i+i::before{top:-.18em}
-.rr-tools{position:absolute;z-index:2;top:12px;right:12px;display:flex;gap:6px;pointer-events:auto}
+.rr-tools{position:absolute;z-index:2;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));display:flex;gap:6px;pointer-events:auto}
 .rr .rr-tools button{position:relative;width:42px;height:42px;padding:0;background:var(--plate);font-size:17px}
+.rr .rr-tools .rr-full{min-height:0;box-shadow:none}
+.rr-tools .rr-full span{display:none}
 .rr-song span{position:absolute;right:calc(100% + 8px);top:7px;padding:5px 11px;border-radius:6px;background:var(--plate);font-size:12px;line-height:18px;white-space:nowrap;opacity:0;pointer-events:none}
 /* Buttons on the screen. In the air they say what they do there. */
 .rr-touch{--pad:clamp(56px,17cqmin,88px);position:absolute;inset:auto 0 0;display:flex;justify-content:space-between;align-items:flex-end;padding:0 max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
@@ -290,7 +326,12 @@
  .rr-intro{background:linear-gradient(90deg,#061c2ff9 0,#061c2fe8 36%,transparent 60%)}
  .rr-setup{margin-left:3vw}
 }
-@media(max-aspect-ratio:4/3){.rr-cover{-webkit-mask-image:linear-gradient(black 63vw,transparent 76vw);mask-image:linear-gradient(black 63vw,transparent 76vw)}}
+/* Keep both dogs clear of the rider cards on a landscape tablet. */
+@media(min-width:741px) and (min-aspect-ratio:108/100) and (max-aspect-ratio:3/2){
+ .rr-cover{background-position:calc(100% + min(6vw,56px)) top;background-size:auto min(100%,71vw);
+  -webkit-mask-image:linear-gradient(black 62vw,transparent 71vw);mask-image:linear-gradient(black 62vw,transparent 71vw)}
+ .rr-intro{background:linear-gradient(90deg,#061c2ff9 0,#061c2fe8 33%,transparent 53%)}
+}
 @media(max-height:900px) and (min-width:741px){
  .rr-setup{padding:14px 0}.rr h1{font-size:clamp(58px,min(8vw,10.4vh),110px);margin-bottom:15px}.rr-course{margin-bottom:7px}.rr-choose button{padding:7px 6px}
  .rr-binding{margin-top:8px;padding:7px 12px 8px}.rr-binding p{margin:5px 0}.rr-setup .rr-go{margin-top:11px;padding:11px 20px}.rr-back{margin-top:10px}
@@ -304,10 +345,15 @@
 }
 /* Start stays in sight, however long the menu gets. */
 @media(min-width:741px){.rr-setup .rr-go{position:sticky;z-index:1;bottom:0}}
+@media(min-width:741px) and (min-height:531px) and (max-height:655px){
+ .rr-setup>.rr-kicker{display:none}
+ .rr .rr-setup h1{font-size:clamp(36px,6vh,40px);margin-bottom:9px}
+ .rr-setup h1 span{display:inline}
+}
 /* Upright: the picture on top, everything else below it. */
 @media(max-width:740px),(max-aspect-ratio:107/100){
  .rr-cover{background-size:auto min(47dvh,99vw);background-position:87% top;-webkit-mask-image:linear-gradient(black min(39dvh,84vw),transparent min(47dvh,99vw));mask-image:linear-gradient(black min(39dvh,84vw),transparent min(47dvh,99vw))}
- .rr-intro{padding-top:min(38dvh,82vw);background:none}
+ .rr-intro{padding-top:min(42dvh,90vw);background:none}
  .rr-setup{min-height:auto;width:min(94%,460px);margin:0 auto;padding:8px 8px 26px;background:linear-gradient(180deg,transparent,#061c2f 12%)}
  .rr-setup .rr-kicker{display:none}.rr h1{font-size:clamp(38px,10vw,55px);margin:0 0 9px;text-shadow:1px 3px 0 #112039}
  .rr h1 span{display:inline}
@@ -385,7 +431,7 @@
  .rr .rr-pet-view h2{font-size:16px}
  .rr-pet-view p{display:none}
  .rr-pet-view .rr-go{width:auto;margin:0;padding:7px 10px;font-size:13px}
- .rr-set{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}.rr-set .rr-playlist{flex-wrap:wrap}.rr-set .rr-playlist button{flex:1 1 40%}
+ .rr-set{gap:0 20px}
  .rr-page{gap:0 20px}.rr .rr-page table{font-size:12px;margin:6px 0}.rr-page th,.rr-page td{padding:3px}.rr-page .rr-steps{font-size:13px;line-height:1.35;margin:7px 0}.rr-page p{font-size:12px;margin:4px 0}.rr-page kbd{font-size:10.5px}.rr-guide>.rr-options{margin:7px 0 0}.rr-guide>.rr-options button{padding:6px 4px}
  .rr-card{padding:12px 18px}.rr-card h2{font-size:24px}.rr-card .rr-kicker{margin-bottom:5px}
  .rr-card>.rr-foot{bottom:-12px;margin:6px -18px -12px;padding:6px 18px 8px}
@@ -401,7 +447,7 @@
  .rr-board{top:6px}
  .rr-mid{grid-template-rows:2.45em 2.8em 2.7em}
  .rr-player{--read:clamp(9.5px,calc(4.5px + .4cqw + .9cqh),13px)}
- .rr-tools{top:7px;right:8px;flex-direction:row}.rr .rr-tools button{width:36px;height:36px;font-size:14px}
+ .rr-tools{top:max(7px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));flex-direction:row}.rr .rr-tools button{width:36px;height:36px;font-size:14px}
  .rr-split .rr-song span,.rr-solo .rr-song span{display:none}
  .rr-split .rr-side{width:13.8em}.rr-split .rr-side small i{display:none}
 }
@@ -416,6 +462,61 @@
 /* Where the row is short the number says it alone. */
 @media(max-width:1240px){.rr-aid span{display:none}}
 @media(min-width:741px) and (min-height:950px) and (max-aspect-ratio:107/100){.rr-setup{zoom:1.15}}
+@media(max-width:1400px){
+ .rr-song span{right:0;top:calc(100% + 7px)}
+}
+@media(max-width:1100px){
+ .rr-actions .rr-full span{display:none}
+ .rr .rr-actions button{padding:8px 11px}
+ .rr .rr-actions .rr-full{width:44px}
+}
+@media(max-width:740px),(max-aspect-ratio:107/100),(max-height:530px){
+ .rr .rr-actions button{gap:6px;font-size:13px;min-height:36px;padding:6px 9px}
+ .rr .rr-actions .rr-full{width:36px}
+ .rr-actions .rr-full span,.rr-actions .rr-radio b{display:none}
+ .rr-actions .rr-radio span{font-size:12px;text-transform:none;color:#fff;letter-spacing:0}
+ .rr-actions svg{width:16px;height:16px}
+ .rr-intro>.rr-actions{top:max(6px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));gap:5px}
+ .rr-card>.rr-actions{top:15px;right:16px}
+ .rr-set .rr-playlist button,.rr-music .rr-playlist button{gap:8px;padding:6px 10px;min-height:48px}
+ .rr-playlist .rr-title{font-size:14px}.rr-playlist .rr-badge,.rr-playlist .rr-disc{width:34px;height:34px}
+ .rr-playlist .rr-song-status{font-size:11px;max-width:62px}
+ .rr-bike-name{font-size:11px;gap:6px;padding:5px 9px 5px 6px}
+ .rr-bike-name b{font-size:14px}.rr-bike-name .rr-badge{width:32px;height:32px}
+}
+@media(max-width:665px){
+ .rr-set{grid-template-columns:minmax(0,1fr)}
+ .rr .rr-playlist button>svg{display:none}
+}
+@media(max-width:500px){
+ .rr-card>.rr-actions{position:static;gap:6px;margin:10px 0}
+ .rr-card>.rr-actions button{flex:1}
+ .rr-card>.rr-actions .rr-full span{display:block}
+ .rr .rr-intro .rr-radio{gap:5px;padding:6px 8px}
+}
+@media(max-width:360px){
+ .rr .rr-card>.rr-actions .rr-full span,.rr-intro .rr-radio span{display:none}
+ .rr .rr-intro .rr-radio{width:36px}
+ .rr .rr-choose{gap:5px}
+ .rr-set .rr-choose button,.rr-music .rr-choose button{font-size:12px}
+}
+@media(min-width:670px) and (max-height:530px){
+ .rr .rr-music{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);column-gap:20px;align-items:center;width:min(750px,100%)}
+ .rr-music .rr-kicker{display:none}
+ .rr-music .rr-playlist{grid-area:1/2/span 5;margin:0;gap:4px}
+ .rr-music>.rr-playlist button{min-height:44px;padding:4px 9px}
+ .rr-music>.rr-foot{position:static;grid-column:1;margin:0;padding:0}
+ .rr-music>.rr-choose{margin-top:4px}
+ .rr-music>.rr-slider{margin:8px 0}
+ .rr-music h2{margin-top:4px}
+}
+@media(max-width:810px) and (min-aspect-ratio:107/100) and (min-height:531px){
+ .rr-hud .rr-tools{flex-direction:column}
+ .rr-tools .rr-song span{display:none}
+}
+@media(max-width:665px) and (orientation:landscape){
+ .rr-hud .rr-tools{flex-direction:column}
+}
 @media(prefers-reduced-motion:reduce){
  .rr *,.rr ::before,.rr ::after{animation:none!important;transition:none!important}
  .rr-confetti{display:none}

@@ -1,6 +1,14 @@
 # Ridge Rivals audio
 
-All three tracks use original ABC scores rendered locally in ComfyUI with YuE2 3B BF16. The game plays stereo instrumentals. The two new tracks use the `[Instrumental]` cue, seed 417837 and a 102-second cap. All three were rendered in full mode at temperature 1.0, top-p 0.95, top-k 100, repetition penalty 1.2 and guidance scale 1. The decoder used the same seed with 32 DPM2 steps and the SGM uniform scheduler.
+## Rider songs
+
+**Full Send** is Preston’s hip-hop track. **Sparkle Crown** is Yuki’s pop track. Both came from supplied MiniMax Music 3 FLAC masters. Each full performance runs for about 1 minute 45 seconds. The game uses 192 kbps stereo MP3s at 44.1 kHz with 2.5 dB of gain reduction before encoding. The source tags were removed.
+
+The game fetches the selected song when sound starts. When the player switches songs, the old song keeps playing until the new song is decoded. The two briefly crossfade. Muted music stays off the network until the player raises its volume.
+
+## Instrumentals
+
+The three instrumental tracks use original ABC scores rendered locally in ComfyUI with YuE2 3B BF16. Low Gravity and Neon Summit use the `[Instrumental]` cue, seed 417837 and a 102-second cap. All three were rendered in full mode at temperature 1.0, top-p 0.95, top-k 100, repetition penalty 1.2 and guidance scale 1. The decoder used the same seed with 32 DPM2 steps and the SGM uniform scheduler.
 
 ## Low Gravity
 
@@ -30,7 +38,7 @@ To rebuild the effects, install SuperCollider, FFmpeg and Python 3, then run the
 python3 render.py ./audio
 ```
 
-To master a music track, pass the track name and corresponding 48 kHz stereo FLAC. The available names are `low-gravity`, `neon-summit` and `high-line`.
+To master one of the instrumentals, pass the track name and corresponding 48 kHz stereo FLAC. The available names are `low-gravity`, `neon-summit` and `high-line`.
 
 ```sh
 python3 render.py ./audio --track low-gravity --music /path/to/render.flac
@@ -48,4 +56,4 @@ python3 tricks.py ./audio
 
 ## Replacing a track
 
-The game includes all three finished MP3s. A regenerated performance can differ, so check the beat alignment and listen to the whole mix before replacing it.
+The game includes all five finished MP3s. A regenerated performance can differ, so check the beat alignment and listen to the whole mix before replacing it.

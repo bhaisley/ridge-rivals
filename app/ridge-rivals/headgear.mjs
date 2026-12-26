@@ -33,9 +33,9 @@ float rrBrim(vec3 p,vec3 l){
 });
 
 const KIDS={
-  preston:{coat:[.16,.32],extra:['camera'],
+  preston:{coat:[.16,.32],pitch:-.03,drop:0,
     brim:{r:[0.19673,-0.14668,0.96656,-2.53388,3.27051,-1.82744,0.34418],h:[0.08192,-0.34032,1.52362,-3.15724,3.53635,-1.98001,0.43918]}},
-  yuki:{coat:[.36,.26],extra:[],
+  yuki:{coat:[.36,.26],pitch:-.11,drop:.005,
     brim:{r:[0.13240,0.72834,-3.03485,6.73585,-7.92816,4.71866,-1.11229],h:[-0.54239,6.04591,-26.05996,59.17708,-73.45107,47.30338,-12.36885]}}
 };
 
@@ -55,18 +55,23 @@ export async function loadHeadgear(kit) {
       plain:kit.surface({...base,name:name+' trim'}),
     };
   }
-  // Two draws a helmet: the shell, and foam, straps and camera together. In the shadow maps it is one, and in the wide ones the shell alone.
+  // Two draws per helmet. The shell is lacquered, the foam and straps are matte.
   function shape(name) {
     if(shapes[name])return shapes[name];
-    const parts=['shell','foam','straps'].map(k=>({g:meshes[name+'_helmet_'+k]}));for(const k of KIDS[name].extra)parts.push({g:meshes[name+'_'+k]});
+    const parts=['shell','foam','straps'].map(k=>({g:meshes[name+'_helmet_'+k]}));
+    // Tilt the whole helmet so BRIM still sees the original visor in local space.
+    // Undo the tilt and drop on the straps to keep the buckle under the chin.
+    const {pitch,drop}=KIDS[name];
+    parts[2].g.translate(0,drop,0).rotateX(-pitch);
     const make=fuse(parts),shell=parts[0],trim=make(q=>q===shell?null:q.g.index.array),ball=make();ball.computeBoundingSphere();trim.boundingSphere=ball.boundingSphere;
     const set={shell:make(q=>q===shell?q.g.index.array:null),trim,shades:shades(kit,parts,make,{pick:(q,k)=>k<2||q===shell})};
     set.shell.boundingSphere=ball.boundingSphere;spend(parts);return shapes[name]=set;
   }
   return {
-    /** Adds the helmet and (Preston) the camera to parent. */
     build(name,parent) {
       name=String(name).toLowerCase();const m=materials(name),g=shape(name),root=new T.Group();root.name=name+' headgear';parent?.add(root);
+      root.rotation.x=KIDS[name].pitch;
+      root.position.y=-KIDS[name].drop;
       const parts={shell:kit.mesh(g.shell,m.shell,{parent:root,cast:false}),trim:kit.mesh(g.trim,m.plain,{parent:root,cast:false})},lift=cast(kit,parts.trim,g.shades);
       return {root,parts,remove(){lift();for(const p of Object.values(parts))kit.remove(p);root.removeFromParent();}};
     }

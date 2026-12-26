@@ -5,6 +5,7 @@ import {createView} from './view.mjs';
 import {createLine} from './render/line.mjs';
 import {createRhythm} from './pace.mjs';
 import {createAudio,createRumble,TRACKS} from './audio.mjs';
+import {createFullscreen} from './fullscreen.mjs';
 
 const seconds = ms => (ms/1000).toFixed(3);
 const points = n => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g,',');
@@ -17,6 +18,11 @@ const medal=icon('52 30','<path d="M0 28 20 2l7 10 8-12 17 28H40l-7-12-4 7-9-11L
 const paw=icon('25 23','<ellipse cx="4" cy="10" rx="2.4" ry="3.5"/><ellipse cx="9" cy="5" rx="2.6" ry="4"/><ellipse cx="16" cy="5" rx="2.6" ry="4"/><ellipse cx="21" cy="10" rx="2.4" ry="3.5"/><path d="M6 16Q12 5 19 16Q23 24 13 21Q2 24 6 16"/>');
 const crown=icon('26 19','<path d="M4 19 0 4.5l7.3 4.3L13 0l5.7 8.8L26 4.5 22 19Z"/>');
 const star=icon('20 19','<path d="m10 0 3 6.4 7 .9-5.1 4.8L16.2 19 10 15.6 3.8 19l1.3-6.9L0 7.3l7-.9Z"/>');
+const audioBars=icon('24 24','<path d="M1 9h3v6H1zM6 4h3v16H6zM11 1h3v22h-3zM16 6h3v12h-3zM21 9h3v6h-3z"/>');
+const corners=on=>icon('24 24','<path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" d="'+
+  (on?'M3 9h6V3M15 3v6h6M3 15h6v6M15 21v-6h6':'M3 9V3h6M15 3h6v6M3 15v6h6M15 21h6v-6')+'"/>');
+const screenLabel=on=>on?'Exit full screen':'Full screen';
+const screenContent=on=>corners(on)+'<span>'+screenLabel(on)+'</span>';
 const check=icon('20 16','<path d="m0 8.6 3.3-3.3 4 4L16.6 0 20 3.3 7.3 16Z"/>');
 const cross=icon('18 18','<path d="m3.2 0 5.8 5.8L14.8 0 18 3.2 12.2 9l5.8 5.8-3.2 3.2L9 12.2 3.2 18 0 14.8 5.8 9 0 3.2Z"/>');
 const alert=icon('20 18','<path fill-rule="evenodd" d="M10 0 20 18H0ZM8.7 6v6h2.6V6Zm0 7.3v2.5h2.6v-2.5Z"/>');
@@ -96,7 +102,7 @@ const GUIDE={
     ${table(['Way to ride',''],[['Easy',`Tap for one whole turn, hold for more. The bike always lands. Pays ${times(GRADES.Landed)}.`],['Manual',`The bike turns while you hold. Let go just before it is level. ${more}`],
       ['Racer',`Lands like Manual, with more buttons. ${more}`]],'rr-said')}`,
     `${table(['',...ids.map(d=>DEVICES[d])],[row('Pedal','gas'),row('Steer','steer'),row('Brake','brake'),row('Jump','jump'),row('Pause','pause'),['<em>In the air</em>',...ids.map(()=>'')],row('Backflip','back'),row('Frontflip','front'),row('Spin','spin'),row('Next trick','trick')],'rr-keys')}
-    <p>${ids.includes('arrows')?`${TRICKKEY==='/'?'':`${caps([print('/')])} works like ${caps([TRICKKEY])}. `}${caps([print('M')])} plays the next song. `:''}The right stick of a controller flips and spins, too.</p>`];
+    <p>${ids.includes('arrows')?`${TRICKKEY==='/'?'':`${caps([print('/')])} works like ${caps([TRICKKEY])}. `}${caps([print('M')])} skips tracks. ${caps([print('V')])} toggles full screen. ${caps([print('P')])} pauses the race. `:''}The right stick of a controller flips and spins, too.</p>`];
   },
   Tricks(ids){
     const keys=answers(false),own=ids.filter(d=>keys[d]),hold=trick('Superman'),both='at the same time';
@@ -256,7 +262,7 @@ export function createDisplay(ui,race) {
     const {solo,slots,riders,run}=race;
     ui.innerHTML=`<div class="rr-hud ${solo?'rr-solo':'rr-split'}">${slots.map(panel).join('')}<div class="rr-board">${side(0)}<div class="rr-clock"><small>Run ${run} of 2</small><strong></strong></div>${side(1)}
         <div class="rr-track">${LIPS.map((l,i)=>`<b class="${l.judged?'main':l.kick?'kick':''} ${i<FINALE?'':'last'}" style="left:${(100*l.s/FINISH).toFixed(2)}%"></b>`).join('')}${riders.map(r=>`<i class="${r.name}"></i>`).join('')}</div></div>
-      <div class="rr-tools"><button type="button" class="rr-song" title="Next song (${print('M')})" aria-label="Next song" data-action="skip">♫<span></span></button><button type="button" class="rr-pause" aria-label="Pause" data-action="pause">Ⅱ</button></div>
+      <div class="rr-tools"><button type="button" class="rr-song" title="Next song (${print('M')})" aria-label="Next song" data-action="skip">♫<span></span></button>${race.fullscreen||''}<button type="button" class="rr-pause" aria-label="Pause" title="Pause (${print('P')})" data-action="pause">Ⅱ</button></div>
       ${slots.map(()=>'<div class="rr-fly" aria-hidden="true"></div>').join('')}</div>`;
     // What nobody has tried so far is taught once more in the next run.
     if(race.countdown>0)for(const d of Object.values(school))for(const k in d)if(k.startsWith('seen_'))delete d[k];
@@ -494,19 +500,17 @@ export function remember(result,best,ridden) {
 
 /** make builds the ridge (createView, see view.mjs). The tests put something simpler there. */
 export function mount(root, audioBase, home='', make=createView) {
-  root.innerHTML='<canvas aria-label="Mountain bike race on Corgi Ridge"></canvas><section class="rr-ui"></section><p class="rr-aloud" role="status"></p>';
+  root.innerHTML='<canvas aria-label="Mountain bike race on Corgi Ridge"></canvas><section class="rr-ui"></section><p class="rr-aloud" role="status"></p><div class="rr-notice" role="status"></div>';
   // aloud: a screen reader reads out what changes in there. A line that is only just put on the page it may miss.
   const ui=root.querySelector('.rr-ui'),aloud=root.querySelector('.rr-aloud');let canvas=root.querySelector('canvas');
   const artwork=new URL('../art/',new URL(audioBase,document.baseURI));
-  const portraits=new URL('riders.webp',artwork).href;
-  const cover=new URL('corgi-ridge.webp',artwork).href;
-  root.style.setProperty('--portraits','url("'+portraits+'")');
+  const cover=new URL('corgi-ridge.webp?v=8',artwork).href;
   root.style.setProperty('--cover','url("'+cover+'")');
-  const controls=createControls(undefined,undefined,undefined,()=>running()),audio=createAudio(audioBase),rumble=createRumble();
+  const controls=createControls(undefined,undefined,undefined,()=>running()),audio=createAudio(audioBase,updateTrack),rumble=createRumble();
   const touch=matchMedia('(pointer: coarse)').matches,LEVELS=['Easy','Medium','Hard','Pro'],AIDS=[1,1.5,2,3,5,8];
   const load=(key,otherwise)=>{try{return JSON.parse(localStorage.getItem(key))??otherwise;}catch{return otherwise;}};
   const save=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value));}catch{}};
-  const cfg={mode:touch?'Solo':'2 players',goal:'Points',rider:'Preston',level:'Medium',ids:touch?['touch','touch']:['wasd','arrows'],styles:['Easy','Easy'],aid:[1,1],effects:.8,music:.45,quality:touch?'balanced':'high'};
+  const cfg={mode:touch?'Solo':'2 players',goal:'Points',rider:'Preston',level:'Medium',ids:touch?['touch','touch']:['wasd','arrows'],styles:['Easy','Easy'],aid:[1,1],effects:.8,music:.45,rotate:load('ridge-rotate',true)!==false,quality:touch?'balanced':'high'};
   // Everything chosen last time, as far as it still makes sense.
   {
     const p=load('ridge-sound',{}),was=load('ridge-setup',{});
@@ -527,7 +531,8 @@ export function mount(root, audioBase, home='', make=createView) {
     b.combos=COMBOS.map(c=>c.name).filter(c=>Array.isArray(was.combos)&&was.combos.includes(c));
   }
   audio.levels(cfg.effects,cfg.music);
-  try{audio.selectTrack(Number(localStorage.getItem('ridge-track')||0));}catch{}
+  const savedTrack=load('ridge-track',null);
+  audio.selectTrack(Number.isInteger(savedTrack)&&TRACKS[savedTrack]?savedTrack:TRACKS.findIndex(s=>s.rider==='Preston'));
   // chosen: the player picked the graphics level. bold: the game starts with High here anyway.
   let chosen=false;const keep=level=>{try{localStorage.setItem('ridge-quality',level);}catch{}};
   try{const q=localStorage.getItem('ridge-quality');if(q==='high'||q==='balanced'){cfg.quality=q;chosen=true;}}catch{}
@@ -546,8 +551,12 @@ export function mount(root, audioBase, home='', make=createView) {
   const fresh=()=>newRun(first(),run,easy(),solo()||cfg.goal==='Time'?undefined:cfg.aid);
   function track(index){
     const chosen=index===undefined?audio.nextTrack():audio.selectTrack(index);
-    try{localStorage.setItem('ridge-track',String(chosen));}catch{}
+    save('ridge-track',chosen);
     display.song();
+  }
+  function updateTrack(){
+    const state=ui.querySelector('.rr-song-status');
+    if(state)state.textContent=audio.trackState();
   }
   let inspect='Preston',detail='Face',page='Ride',told=0,eased=false; // told: runs whose results have been celebrated. eased: High was too much for this device
   let phase='lobby',overlay='',came='',prior='',reason='',riders=newRun(),runs=[],run=1;
@@ -564,6 +573,19 @@ export function mount(root, audioBase, home='', make=createView) {
   let quiet=0,countdown=0,clock=0,t=0,last=0,acc=0,rest=0,raf,menuTimer=0,available='',hudTime=0;
   const clean=new AbortController();
   const listen=(target,type,fn)=>target.addEventListener(type,fn,{signal:clean.signal});
+  let noticeTimer;
+  const notice=text=>{
+    const el=root.querySelector('.rr-notice');el.textContent=text;
+    clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>{el.textContent='';},4000);
+  };
+  // Update only the button. Rebuilding the HUD here would drop held touch inputs.
+  const full=createFullscreen(root,document,listen,on=>{
+    display.resize();
+    for(const b of ui.querySelectorAll('[data-action="fullscreen"]')){
+      b.title=screenLabel(on)+' ('+print('V')+')';b.setAttribute('aria-label',screenLabel(on));b.innerHTML=screenContent(on);
+    }
+  },()=>notice('Full screen was blocked. Click the full screen button in the game.'));
+  const fullButton=()=>full.supported?`<button type="button" class="rr-full" data-action="fullscreen" aria-label="${screenLabel(full.active())}" title="${screenLabel(full.active())} (${print('V')})">${screenContent(full.active())}</button>`:'';
   const solo=()=>cfg.mode==='Solo',running=()=>phase==='countdown'||phase==='race';
   const slots=()=>solo()?[0]:[0,1];
   const choices=()=>[...devices(),{id:'touch',label:'Touch'}];
@@ -580,6 +602,7 @@ export function mount(root, audioBase, home='', make=createView) {
   const display=createDisplay(ui,{
     get riders(){return riders;},get runs(){return runs;},get run(){return run;},get clock(){return clock;},get countdown(){return countdown;},get hold(){return hold;},get view(){return view;},loading:()=>percent(),
     get goal(){return cfg.goal;},get solo(){return solo();},get slots(){return slots();},get best(){return best;},get song(){return song().name+' · '+song().genre;},
+    get fullscreen(){return fullButton();},
     keys,star:i=>audio.star(i),touch:i=>cfg.ids[i]==='touch',pupil:i=>[i,kind(i),way(i)].join()
   });
   function bindings(){
@@ -594,11 +617,27 @@ export function mount(root, audioBase, home='', make=createView) {
         ${(cfg.goal==='Time'?b.time:b.run)&&phase==='lobby'?`<small class="rr-best">${star} ${cfg.goal==='Time'?`Fastest run <b>${seconds(b.time)} s</b>`:`Best run <b>${points(b.run)}</b>`}${b.jump?` Best jump <b title="${b.tricks?.join(' + ')||''}">${points(b.jump)}</b>`:''}${b.combos.length?` Combos <b title="${b.combos.join(', ')}">${b.combos.length}/${COMBOS.length}</b>`:''}</small>`:''}</div>`;
     }).join('');
   }
+  const utilities=()=>`<div class="rr-actions"><button type="button" data-action="playlist" aria-label="Music, ${song().name}" class="rr-radio">${audioBars}<span>Music<b>${cfg.music?song().name:'Muted'}</b></span></button>${fullButton()}</div>`;
+  const slider=key=>`<label class="rr-slider"><span>${key==='music'?'Music':'Bike & effects'}</span><output>${Math.round(cfg[key]*100)}%</output>
+    <input aria-label="${key}" type="range" data-level="${key}" min="0" max="100" value="${Math.round(cfg[key]*100)}"></label>`;
+  // Show the two rider songs first. Stored indices and skip order stay the same.
+  const order=TRACKS.map((_,i)=>i).sort((a,b)=>Number(!!TRACKS[b].rider)-Number(!!TRACKS[a].rider));
+  const playlist=()=>`<div class="rr-playlist" role="group" aria-label="Choose a song">${order.map(i=>{
+    const {name,genre,rider}=TRACKS[i],current=audio.trackIndex()===i;
+    return `<button type="button" data-action="song" data-value="${i}" aria-pressed="${current}">
+      ${rider?`<span class="rr-badge ${rider}" aria-hidden="true"></span>`:`<span class="rr-disc">${[medal,star,paw][i]}</span>`}
+      <span class="rr-title">${name}<small>${rider?rider+' · ':''}${genre}</small></span>
+      ${current?`<span class="rr-song-status" role="status">${audio.trackState()}</span>${audioBars}`:'<span class="rr-listen" aria-hidden="true">▶</span>'}
+    </button>`;
+  }).join('')}</div>
+    <div class="rr-choose"><small>Run 2</small>${options('rotate',['Next track','Same track'],cfg.rotate?'Next track':'Same track')}</div>`;
+  const music=()=>`<p class="rr-kicker">Corgi Ridge</p><h2>Music</h2>
+    <p>Pick a track to listen.${touch?' Tap ♫ during a race to skip.':` Press ${caps([print('M')])} during a race to skip.`}</p>
+    ${playlist()}${slider('music')}`;
   const sound=()=>`<p class="rr-kicker">Sound & display</p><h2>Settings</h2>
-    <div class="rr-set"><div><h3>Soundtrack</h3><p>Choose a track. The next song plays on run two.</p>
-    <div class="rr-playlist">${TRACKS.map((song,i)=>`<button data-action="song" data-value="${i}" aria-pressed="${audio.trackIndex()===i}"><span>${song.genre}</span>${song.name}</button>`).join('')}</div></div><div>
-    ${['effects','music'].map(key=>`<label class="rr-slider"><span>${key==='music'?'Music • '+song().name:'Bike & effects'}</span><output>${Math.round(cfg[key]*100)}%</output>
-    <input aria-label="${key}" type="range" data-level="${key}" min="0" max="100" value="${Math.round(cfg[key]*100)}"></label>`).join('')}
+    <div class="rr-set"><div><h3>Soundtrack</h3>${playlist()}</div><div>
+    ${slider('effects')}${slider('music')}
+    <h3>Display</h3>${fullButton()||'<p>Full screen is unavailable in this browser.</p>'}
     <h3>Graphics</h3>${options('quality',['High','Balanced'],cfg.quality==='high'?'High':'Balanced')}
     <p>${slow?'Your connection is slow. Balanced loads half as much, so the game starts sooner. High adds softer shadows, reflections and finer detail. It takes longer to load.':
       'High adds softer shadows, reflections and finer detail. Balanced keeps the race smooth on slower devices and loads half as much. A change loads the ridge again.'}</p></div></div>`;
@@ -618,7 +657,7 @@ export function mount(root, audioBase, home='', make=createView) {
       ${action('start',startLabel(),loaded||failed?'rr-go':'rr-go rr-loading')}
       <div class="rr-row">${action('guide','How to play')}${action('settings','Settings')}</div>
       ${home?`<a class="rr-back" href="${home}">← Back to games</a>`:''}
-      </div><div class="rr-show">${note()}${action('garage','Riders & bikes','rr-pups')}${action('pups',paw+' Meet the pups','rr-pups')}</div></div>`;
+      </div>${utilities()}<div class="rr-show">${note()}${action('garage','Riders & bikes','rr-pups')}${action('pups',paw+' Meet the pups','rr-pups')}</div></div>`;
   }
   const dialog=(html,cls='')=>`<div class="rr-dim"><div class="rr-card ${cls}" role="dialog">${html}</div></div>`;
   // Names a control, so the keyboard finds it again after everything is
@@ -632,9 +671,10 @@ export function mount(root, audioBase, home='', make=createView) {
   }
   const mark=el=>typed&&el&&ui.contains(el)?Object.entries(el.dataset).map(([k,v])=>`[data-${k}="${CSS.escape(v)}"]`).join(''):'';
   function paint(){
-    const held=mark(document.activeElement),top=ui.querySelector('.rr-intro')?.scrollTop;
+    const held=mark(document.activeElement),top=ui.querySelector('.rr-intro')?.scrollTop,scroll=ui.querySelector('.rr-card')?.scrollTop;
     render();fill();name();
     if(top)ui.querySelector('.rr-intro')?.scrollTo(0,top);
+    if(scroll&&overlay)ui.querySelector('.rr-card')?.scrollTo(0,scroll);
     if(held)ui.querySelector(held)?.focus({preventScroll:true});
     lit=performance.now();light(phase!=='lobby');
   }
@@ -648,12 +688,13 @@ export function mount(root, audioBase, home='', make=createView) {
   const fill=()=>{for(const bar of ui.querySelectorAll('.rr-loading')){bar.style.setProperty('--done',done()*100+'%');bar.querySelector('span').textContent=percent();}};
   function render(){
     // Behind the title nothing is drawn, so nothing old may show through.
+    audio.preview(overlay==='playlist'||overlay==='settings');
     display.clear();canvas.style.visibility=phase==='lobby'&&!overlay?'hidden':'';
     if(overlay==='pups')ui.innerHTML=`${loaded?'':waiting()}<div class="rr-pet-view"><h2>Shuki & Taco</h2><p>Shuki wears blue. Taco wears red.</p>${action('back','Back to the ridge','rr-go')}</div>`;
-    else if(overlay==='garage')ui.innerHTML=`${loaded?'':waiting()}<div class="rr-studio">${detail==='Lineup'?'':options('inspect',RIDERS,inspect)}${options('detail',['Face','Bike','Lineup'],detail)}${action('back','Done')}</div>`;
-    else if(overlay)ui.innerHTML=dialog(`${overlay==='guide'?guide():sound()}<div class="rr-row rr-foot">${action('back','Done','rr-go')}</div>`,overlay==='guide'?'rr-guide':'');
+    else if(overlay==='garage')ui.innerHTML=`${loaded?'':waiting()}${detail==='Bike'?`<div class="rr-bike-name ${inspect}"><span class="rr-badge ${inspect}"></span><span>${inspect}<b>${inspect==='Preston'?'Transition':'Prevelo'}</b></span></div>`:''}<div class="rr-studio">${detail==='Lineup'?'':options('inspect',RIDERS,inspect)}${options('detail',['Face','Bike','Lineup'],detail)}${action('back','Done')}</div>`;
+    else if(overlay)ui.innerHTML=dialog(`${overlay==='guide'?guide():overlay==='playlist'?music():sound()}<div class="rr-row rr-foot">${action('back','Done','rr-go')}</div>`,overlay==='guide'?'rr-guide':overlay==='playlist'?'rr-music':'rr-settings');
     else if(phase==='lobby')ui.innerHTML=lobby();
-    else if(phase==='paused')ui.innerHTML=dialog(`<p class="rr-kicker">Corgi Ridge • Run ${run}</p><h2>Paused</h2>
+    else if(phase==='paused')ui.innerHTML=dialog(`<p class="rr-kicker">Corgi Ridge • Run ${run}</p><h2>Paused</h2>${utilities()}
       ${reason||failed?'<p class="rr-warning">'+(failed||reason)+'</p>':''}${bindings()}${loaded||failed?action('resume',failed?'Try again <span>↻</span>':'Resume <span>➜</span>','rr-go'):action('resume','Rebuilding the ridge <span>'+percent()+'</span>','rr-go rr-loading')}
       <div class="rr-row">${action('guide','How to play')}${action('settings','Settings')}${action('menu','Main menu')}</div>`);
     else if(phase==='swap'||phase==='results') {ui.innerHTML=dialog(report(runs,cfg.goal,solo()?1:-1,i=>({...keys(i),moves:answers(way(i)==='Racer')[kind(i)]||{}}),name=>best[name].combos,eased?'The graphics now run on Balanced, to keep the ride smooth.':''),'rr-results');if(told!==runs.length){told=runs.length;celebrate(ui);}}
@@ -664,11 +705,13 @@ export function mount(root, audioBase, home='', make=createView) {
     prior=phase;phase='paused';hold=0;reason=message;reset();guard(by);paint();
   }
   function doAction(id,value,player,button) {
+    if(id==='fullscreen'){full.toggle();if(!typed)button?.blur();return;}
+    if(id==='song')track(Number(value));
     audio.unlock();
     if(id==='skip'){track();document.activeElement?.blur();return;}
-    if(id==='song')track(Number(value));
+    if(id==='rotate'){cfg.rotate=value==='Next track';save('ridge-rotate',cfg.rotate);}
     else if(id==='back'){overlay='';if(made!==cfg.quality){losses=0;renew();build();}paint();if(typed)ui.querySelector(`[data-action=${came}]`)?.focus();return;}
-    else if(['guide','settings','pups','garage'].includes(id)){overlay=came=id;page='Ride';}
+    else if(['guide','settings','playlist','pups','garage'].includes(id)){overlay=came=id;page='Ride';}
     else if(id==='page')page=value;
     else if(id==='inspect')inspect=value;
     else if(id==='detail')detail=value;
@@ -693,7 +736,7 @@ export function mount(root, audioBase, home='', make=createView) {
     } else if(id==='menu') {reset();phase='lobby';run=1;riders=fresh();runs=[];reason='';}
     else if(id==='start'&&!loaded&&phase==='lobby'){eager=true;reset();}
     else if(id==='start'||id==='next') {
-      if(id==='next')track();
+      if(id==='next'&&cfg.rotate)track();
       if(missing()!==undefined){
         if (id==='next') {
           countdown=3;clock=0;acc=0;rest=0;phase='countdown';
@@ -728,7 +771,7 @@ export function mount(root, audioBase, home='', make=createView) {
   listen(ui,'input',e=>{
     const el=e.target,key=el.dataset.level;if(!key)return;
     cfg[key]=Number(el.value)/100;el.previousElementSibling.textContent=el.value+'%';
-    audio.unlock();audio.levels(cfg.effects,cfg.music);
+    audio.unlock();audio.levels(cfg.effects,cfg.music);updateTrack();
     save('ridge-sound',{effects:cfg.effects,music:cfg.music});
   });
   // Fingers on the screen. Each may slide from one button to the next, or lie on two of them at once: a thumb on the pedal reaches Jump without letting go.
@@ -765,10 +808,17 @@ export function mount(root, audioBase, home='', make=createView) {
     if(running()&&e.code==='Tab'){e.preventDefault();return;}
     if(e.repeat)return;
     const now=performance.now(),calm=now-struck>700||['lobby','paused'].includes(phase);struck=now;
-    if(e.code==='KeyM'&&running()&&!e.metaKey&&!e.ctrlKey){doAction('skip');return;}
+    if(!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.target?.closest?.('select,input,textarea,[contenteditable]')){
+      if(e.code==='KeyV'&&full.supported){e.preventDefault();full.toggle();return;}
+      if(e.code==='KeyM'&&running()){doAction('skip');return;}
+      if(e.code==='KeyP'&&!overlay&&(running()||phase==='paused')){
+        if(phase==='paused')doAction('resume');else pause();return;
+      }
+    }
     if(e.code==='Escape'){
+      if(full.active()){full.toggle();return;} // Some browsers deliver Escape to the game.
       if(overlay)doAction('back');else if(phase==='paused')doAction('resume');else pause();
-    } else if(e.code==='Enter'&&!overlay&&!e.target.closest('button,select,input,a')&&!running()&&now>quiet&&calm) {
+    } else if(e.code==='Enter'&&!overlay&&!e.target?.closest?.('button,select,input,a')&&!running()&&now>quiet&&calm) {
       doAction(phase==='paused'?'resume':phase==='swap'?'next':'start');
     }
   });
@@ -953,5 +1003,5 @@ export function mount(root, audioBase, home='', make=createView) {
   });
   build();paint();raf=requestAnimationFrame(loop);
   printed.then(()=>{if(!clean.signal.aborted&&!running())paint();});
-  return ()=>{cancelAnimationFrame(raf);clean.abort();light(false);controls.dispose();audio.dispose();view.dispose();line.stop();delete root.snapshot;root.replaceChildren();};
+  return ()=>{cancelAnimationFrame(raf);clean.abort();clearTimeout(noticeTimer);full.dispose();light(false);controls.dispose();audio.dispose();view.dispose();line.stop();delete root.snapshot;root.replaceChildren();};
 }

@@ -4,7 +4,11 @@
 
 Race Preston and Yuki down **Corgi Ridge**, a 1,050 m downhill course with two parallel trails and 14 jumps. Flip, spin and stack style moves in the air, keep your combo alive between jumps and land it all for points.
 
-[![Racing down Corgi Ridge](docs/corgi-ridge.png)](https://bhaisley.github.io/ridge-rivals/)
+[![Preston and Yuki riding Corgi Ridge with Shuki and Taco](docs/art/corgi-ridge.webp)](https://bhaisley.github.io/ridge-rivals/)
+
+Choose **Full screen** or press **V** to fill the display. Press **V** again to exit. **P** pauses and resumes the race, including when your browser uses **Esc** to leave full screen.
+
+Open **Music** on the title screen or while paused. Pick **Full Send** for Preston’s hip-hop track or **Sparkle Crown** for Yuki’s pop track. **Low Gravity**, **Neon Summit** and **High Line** are also available. The game remembers your selection on this device.
 
 ## Your first race
 
@@ -29,7 +33,7 @@ Big against small? With two players, set **Points ×2** or more beside a rider�
 | Steer | A / D | ← / → | Left stick or D-pad | Left stick or D-pad | ◀ / ▶ |
 | Brake | S | ↓ | LT | L2 | Brake |
 | Jump | Space | Right Shift or slash | A | Cross | Jump |
-| Pause / resume | Esc | Esc | Menu | Options | Ⅱ |
+| Pause / resume | P or Esc | P or Esc | Menu | Options | Ⅱ |
 
 In the air, the same buttons do tricks. What you still hold to pedal, steer or brake does not flip or spin the bike until you press it again.
 
@@ -96,10 +100,13 @@ For a style move hold the trigger, then push the direction. Whip, Saran wrap and
 
 ## Off the trail
 
-- Open **Riders & bikes** to inspect either rider in **Face** or **Bike** view, or select **Lineup** to see both riders and their corgis. In **Meet the pups**, look for Shuki’s wide white blaze and blue collar and Taco’s narrow blaze and red collar.
+- Open **Riders & bikes** for a close look at Preston’s silver **Transition Ripcord** and Yuki’s graphite **Prevelo**. Select **Lineup** to see both riders and their corgis. In **Meet the pups**, look for Shuki’s wide white blaze and blue collar and Taco’s narrow blaze and red collar.
 - Your best run, best jump and named combos are kept on your device.
-- Sound starts after an interaction. In **Settings**, adjust bike effects and music separately or pick **Low Gravity**, **Neon Summit** or **High Line**. Run two advances to the next track. Press **M** or the **♫** button during the race to skip.
+- Music starts after an interaction. Choose **Next track** to change songs when the riders swap lanes, or **Same track** to keep the current song playing. Press **M** or tap **♫** during a race to skip. **Settings** has separate sliders for music and bike effects. Move a slider to zero to mute it.
+- In browsers that support full screen, the button is also available during a race and in **Settings**. Use a click, tap or the keyboard shortcut if your browser requires it.
 - **High** graphics render with image-based light, shadows, reflections, ambient occlusion, motion blur, bloom and temporal anti-aliasing. **Balanced** loads half as much and suits slower devices. If your connection is too slow for High, the game loads Balanced by itself and starts with it for a week. If your graphics card falls behind, the game lowers its resolution instead of dropping frames, and switches to Balanced for the next run if that is not enough. A level you pick in **Settings** stays. The game respects the browser’s reduced motion preference.
+
+[![Two-player race on Corgi Ridge](docs/corgi-ridge.png)](https://bhaisley.github.io/ridge-rivals/)
 
 ## Run locally
 
@@ -117,4 +124,4 @@ pnpm test
 pnpm run build
 ```
 
-The static site in `docs/` uses relative URLs. No API keys or accounts are required. [Three.js](docs/THREE-LICENSE.txt) loads the models and prepares materials and meshes; the render passes are written for this game. The [audio notes and source](assets/ridge-rivals/AUDIO.md) cover the synthesized SuperCollider bike effects, the trick sounds and original instrumentals rendered locally with YuE2.
+The static site in `docs/` uses relative URLs. No API keys or accounts are required. [Three.js](docs/THREE-LICENSE.txt) loads the models and prepares materials and meshes; the render passes are written for this game. The [audio notes and source](assets/ridge-rivals/AUDIO.md) cover the synthesized SuperCollider bike effects, the trick sounds, the two supplied vocal tracks and the three original instrumentals rendered locally with YuE2.
