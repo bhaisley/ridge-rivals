@@ -99,7 +99,7 @@ For a style move hold the trigger, then push the direction. Whip, Saran wrap and
 - Open **Riders & bikes** to inspect either rider in **Face** or **Bike** view, or select **Lineup** to see both riders and their corgis. In **Meet the pups**, look for Shuki’s wide white blaze and blue collar and Taco’s narrow blaze and red collar.
 - Your best run, best jump and named combos are kept on your device.
 - Sound starts after an interaction. In **Settings**, adjust bike effects and music separately or pick **Low Gravity**, **Neon Summit** or **High Line**. Run two advances to the next track. Press **M** or the **♫** button during the race to skip.
-- **High** graphics render with image-based light, shadows, reflections, ambient occlusion, motion blur, bloom and temporal anti-aliasing. Choose **Balanced** for slower devices or a slow connection. It loads half as much. If your graphics card falls behind, the game lowers its resolution instead of dropping frames, and switches to Balanced for the next run if that is not enough. It respects the browser’s reduced motion preference.
+- **High** graphics render with image-based light, shadows, reflections, ambient occlusion, motion blur, bloom and temporal anti-aliasing. **Balanced** loads half as much and suits slower devices. If your connection is too slow for High, the game loads Balanced by itself and starts with it for a week. If your graphics card falls behind, the game lowers its resolution instead of dropping frames, and switches to Balanced for the next run if that is not enough. A level you pick in **Settings** stays. The game respects the browser’s reduced motion preference.
 
 ## Run locally
 

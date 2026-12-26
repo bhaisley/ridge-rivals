@@ -239,9 +239,14 @@ export function floor(s,x) {
 const lip=(s,x)=>KICKS.some(h=>s>h.s-.6&&s<h.s+.1)&&Math.abs(Math.abs(x)-LANE)<2.7?1:0;
 
 export async function createLand(kit) {
-  const arrays=await kit.assets.layers('textures/ground/',LAYERS,kit.pipe.preset.texture<1?512:1024);
-  const {meshes:stones}=await kit.assets.pack('models/falls.rrm');
-  const material=landMaterial(kit,arrays),{add}=strips(kit,material),near=[],away=[],wide=[],low=[];
+  // The ground takes its shape while its pictures are on their way.
+  const [arrays,[{meshes:stones},pieces]]=await Promise.all([kit.assets.layers('textures/ground/',LAYERS,kit.pipe.preset.texture<1?512:1024),kit.assets.pack('models/falls.rrm').then(pack=>[pack,shape()])]);
+  const material=landMaterial(kit,arrays),{add}=strips(kit,material);
+  return {material,arrays:{...arrays,stones},parts:pieces.map(add)};
+}
+// Trail and verges, the same from afar, the hillsides and the valley floor. The place in this list is the first shadow map each of them casts into.
+function shape() {
+  const near=[],away=[],wide=[],low=[];
   // Each stretch is one piece, and a second one with few points stands in for it from afar.
   const LEN=60,CLOSE=72,[b0,b1]=BRIDGE;
   for(let start=-60;start<FINISH+120;start+=LEN){
@@ -267,14 +272,13 @@ export async function createLand(kit) {
   // Valley floor. It continues under the hillsides and meets the mountains.
   const xs=[...steps(-264,-96,8),...steps(-88,88,16),...steps(96,264,8)];
   for(let z=400;z>-1400;z-=300)low.push({g:valley(steps(-z,-z+300,8.8),xs),from:-z-2000,to:-z+364});
-  const parts=[[near,0],[away,1],[wide,2],[low,3]].map(([list,from])=>add(list,from));
   function valley(rows,xs) {
     // Same sheet, but laid out in world x instead of course x.
     const g=sheet(rows,xs,(s,x)=>valleyY(x,-s)-(Math.abs(x)<92?3:0)),p=g.attributes.position,c=g.attributes.aCourse;
     for(let i=0;i<p.count;i++){const s=-p.getZ(i);p.setX(i,p.getX(i)-center(s));c.setX(i,c.getX(i)<0?-90:90);c.setY(i,0);c.setZ(i,0);}
     return g;
   }
-  return {material,arrays:{...arrays,stones},parts};
+  return [near,away,wide,low];
 }
 
 // How much open sky each spot of ground sees, from the crowns standing over

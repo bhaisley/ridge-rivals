@@ -2,7 +2,7 @@
 // materials, and the cards that stand in for them far away. Instanced, drawn
 // through kit.scatter.
 import * as T from 'three';
-import {base,center,smooth,noise,autumn,forestDepth,meadow,opening,FINISH} from './course.mjs';
+import {base,center,smooth,noise,autumn,forestDepth,meadow,opening,lakeEdge,FINISH} from './course.mjs';
 import {floor,valleyY} from './land.mjs';
 import {TAU,rng,kept,wet} from './plots.mjs';
 
@@ -207,7 +207,8 @@ function grow() {
     const [ds,dx]=v.slice(-2),t=v.length>(kind==='hero'?4:3)&&out.find(t=>t.kind===kind&&t.s===v[0]);if(!t)continue;
     t.s+=ds;t.x+=dx;t.X=center(t.s)+t.x;t.y=floor(t.s,t.x)-sink;t.z=-t.s;
   }
-  return out.filter(beside).map(below);
+  // The lake is wider than the arm that wet() knows. Left out here and not above, so that every other tree stays where it is.
+  return out.filter(t=>t.x>0||t.s<850||lakeEdge(t.s,t.x)>.9).filter(beside).map(below);
 }
 // The far side of the valley, planted on world coordinates.
 export function hillside() {

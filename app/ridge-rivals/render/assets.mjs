@@ -2,6 +2,7 @@
 // each once, with a running total for the progress display.
 import * as T from 'three';
 import {createSqueeze} from './squeeze.mjs';
+import {createLine,createWatch} from './line.mjs';
 
 // Undo the byte planes and delta coding, component by component.
 function words(b,o,n,c,signed) {
@@ -52,7 +53,7 @@ async function inflate(response) {
   return new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 }
 
-export function createAssets(base,{anisotropy=8,scale=1,limit=scale,renderer,glx,lanes=8}={}) {
+export function createAssets(base,{anisotropy=8,scale=1,limit=scale,renderer,glx,lanes=8,line=createLine(),watch=createWatch()}={}) {
   const cache=new Map(),state={done:0,total:0,failed:[]},squeeze=glx&&createSqueeze(glx),here=new Map(),queue=[],stop=new AbortController();let listener=null,free=lanes;
   // Without block compression every texture takes four times the memory.
   if(!squeeze?.usable)scale=Math.min(scale,limit);
@@ -66,7 +67,7 @@ export function createAssets(base,{anisotropy=8,scale=1,limit=scale,renderer,glx
   // Balanced shows half the detail, so it fetches half-size copies (work/aaa/tools/half.mjs makes them).
   const lean=scale<1,half=path=>path.replace(/^textures\//,'textures/half/');
   // How far it is, for the bar: every file counts as much as has arrived of it, and everything made of files counts once it is ready.
-  function tell(){let n=state.done;for(const share of here.values())n+=share;listener?.(n/(here.size+state.total));}
+  function tell(){let n=state.done;for(const f of here.values())n+=f.done?1:Math.min(1,f.got/f.size);listener?.(n/(here.size+state.total));}
   function once(key,load) {
     if(cache.has(key))return cache.get(key);
     state.total++;
@@ -74,25 +75,14 @@ export function createAssets(base,{anisotropy=8,scale=1,limit=scale,renderer,glx
     cache.set(key,job);job.catch(()=>{});return job;
   }
   // Eight files at a time, and one more for every file that is here within two seconds. A hundred at once leave the last ones
-  // without a byte for minutes on a slow line, and the server hangs up on them.
-  async function get(path) {
-    here.set(path,0);if(free>0)free--;else await new Promise(go=>queue.push(go));
-    const asked=performance.now();
-    try{return await bring(path);}finally{for(free+=performance.now()-asked<2000?2:1;free>0&&queue.length;free--)queue.shift()();}
+  // without a byte for minutes on a slow line, and the server hangs up on them. On High, what every graphics level needs (every)
+  // goes first: should a slow line change the level on the way, hardly anything has come for nothing.
+  async function get(path,every=false) {
+    const f=line.file(url(path),every);here.set(path,f);f.tell=tell;
+    await new Promise(go=>{queue.push({go,every});queueMicrotask(next);});
+    try{return await line.bring(f,stop.signal);}finally{free+=performance.now()-f.asked<2000?2:1;next();}
   }
-  // One dropped request out of a hundred must not end the game: ask again after .5, 1.5 and 4.5 seconds.
-  async function bring(path) {
-    for(let tries=0;;tries++)try{
-      here.set(path,0);const r=await fetch(url(path),{priority:'low',signal:stop.signal});
-      if(!r.ok)throw Object.assign(new Error('HTTP '+r.status),{final:r.status<500&&r.status!==429});
-      const size=+r.headers.get('content-length')||Infinity,from=r.body.getReader(),parts=[];
-      for(let got=0,p;!(p=await from.read()).done;tell()){parts.push(p.value);got+=p.value.length;here.set(path,Math.min(1,got/size));}
-      here.set(path,1);return new Response(new Blob(parts),{headers:r.headers});
-    }catch(error){
-      if(error.final||tries>2||stop.signal.aborted)throw error;
-      await new Promise(done=>setTimeout(done,500*3**tries));
-    }
-  }
+  function next(){for(;free>0&&queue.length;free--)queue.splice(lean?0:Math.max(0,queue.findIndex(q=>q.every)),1)[0].go();}
   // Files with alpha go up as images. Safari multiplies the colour of a bitmap by its alpha,
   // which wipes what lies under clear texels: leaf edges, and the light inside thin clouds.
   async function clear(path,blob,{srgb,repeat,a,kind}) {
@@ -102,12 +92,13 @@ export function createAssets(base,{anisotropy=8,scale=1,limit=scale,renderer,glx
     if(fits)src.dispose();t.name=path;return t;
   }
   return {state,set onprogress(f){listener=f;},
-    pack:path=>once(path,async()=>decode(await inflate(await get(path)))),
-    json:path=>once(path,async()=>(await get(path)).json()),
+    // Given up while it was being unpacked: then nothing is built from it any more, for that takes long.
+    pack:path=>once(path,async()=>{const data=await inflate(await get(path,true));if(stop.signal.aborted)throw stop.signal.reason;return decode(data);}),
+    json:path=>once(path,async()=>(await get(path,true)).json()),
     /** options: srgb (colour maps), repeat (tiling), anisotropy, mips, full (never halve on Balanced),
         kind: 'normal' packs x and y alone, 'plain' never packs (three unrelated channels) */
     texture:(path,{srgb=false,repeat=false,anisotropy:a=anisotropy,mips=true,full=false,kind=srgb?'srgb':'data'}={})=>once(path+(srgb?'|s':'')+(repeat?'|r':''),async()=>{
-      const blob=await (await get(lean&&!full?half(path):path)).blob();
+      const blob=await (await get(lean&&!full?half(path):path,full)).blob();
       if(glx&&mips&&/\.webp$/.test(path))return clear(path,blob,{srgb,repeat,a,kind});
       const options={imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'};
       const bitmap=await createImageBitmap(blob,options);
@@ -150,5 +141,16 @@ export function createAssets(base,{anisotropy=8,scale=1,limit=scale,renderer,glx
       return {map,...(normalMap&&{normalMap}),...(o&&{orm:o})};
     },
     // Call when everything has loaded. stop: nobody needs the rest any more, so it does not keep the line busy.
-    settle(){squeeze?.free();},stop(){stop.abort();},packs:()=>!!squeeze?.usable};
+    settle(){squeeze?.free();line.free();},stop(){stop.abort();},packs:()=>!!squeeze?.usable,
+    /** High, asked every half second while it loads: would the rest of it keep everybody waiting? Half-size files are the least there is. */
+    slow(now=performance.now()){
+      let every=0,own=0,stored=0;line.listen(now);
+      for(const f of here.values()){
+        if(f.every)every+=f.got;else own+=f.got;
+        // What was in the browser's memory from an earlier visit says nothing about the line.
+        if(f.done&&f.stored===undefined){const e=performance.getEntriesByName(f.url).at(-1);if(e)f.stored=e.transferSize<e.encodedBodySize;}
+        if(f.stored)stored+=f.got;
+      }
+      return !lean&&watch(now,every,own,stored,globalThis.document?.hidden);
+    }};
 }

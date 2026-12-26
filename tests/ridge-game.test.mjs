@@ -57,6 +57,15 @@ test('at the line the time of the run stands alone: what went wrong on the last 
   assert.equal(both,0,`both in one row for ${both.toFixed(2)} s`);
 });
 
+test('while the graphics are built anew the race display shows the same number as the menu',()=>{
+  const ui=element(),view={live:false,progress:.1},race={riders:newRun(),runs:[],run:1,clock:0,countdown:0,hold:0,view,loading:()=>'64%',goal:'Points',solo:true,slots:[0],best:{Preston:{},Yuki:{}},song:'',star(){},keys:()=>BUTTONS.wasd,touch:()=>false,pupil:()=>'one'};
+  globalThis.matchMedia=()=>({matches:false});
+  try{
+    const display=createDisplay(ui,race);display.build();const count=()=>{display.draw(0);return ui.querySelector('.rr-player').querySelector('.rr-count').textContent;};
+    assert.equal(count(),'64%');view.progress=1;assert.equal(count(),'…');view.live=true;race.hold=2.4;assert.equal(count(),'3');
+  }finally{delete globalThis.matchMedia;}
+});
+
 // ---- the names of the buttons
 const caps=text=>[...text.matchAll(/<kbd>(.*?)<\/kbd>/g)].map(m=>m[1]);
 test('a lesson names the buttons as they are written at that moment, and a hop is taught like a jump: hold, then let go',()=>{
@@ -114,19 +123,21 @@ test('with help a run counts for what it would have been without',()=>{
 });
 
 // ---- the menu of the whole page. There are no 3D graphics here, so it never leaves the lobby. That is enough for the seats and the guide.
-function page(pads=[]) {
-  const on={},was={},no=()=>{},ui={innerHTML:'',classList:{add:no,remove:no},querySelector:()=>null,querySelectorAll:()=>[],contains:()=>false,addEventListener:(type,fn)=>(on[type]??=[]).push(fn)};
-  const canvas={style:{},addEventListener:no,removeEventListener:no,getContext:()=>null,cloneNode:()=>canvas,replaceWith:no},root={style:{setProperty:no},replaceChildren:no,querySelector:s=>s==='canvas'?canvas:ui};
-  let next,now=0;const fake=(on,name,value)=>{was[name]=[on,Object.getOwnPropertyDescriptor(on,name)];Object.defineProperty(on,name,{value,configurable:true,writable:true});};
-  for(const [name,value] of Object.entries({window:{addEventListener:no,removeEventListener:no},document:{baseURI:'http://localhost/',addEventListener:no,removeEventListener:no},location:{search:''},localStorage:{getItem:()=>null,setItem:no},
-    matchMedia:()=>({matches:false}),requestAnimationFrame:f=>{next=f;},cancelAnimationFrame:no}))fake(globalThis,name,value);
+/** kept: what the browser has stored. make: stands in for the ridge, see ridges(). touch: a phone. said: what was put on the page without drawing the menu anew. aloud: what a screen reader reads out. */
+function page(pads=[],{kept={},make,touch=false}={}) {
+  const on={},was={},said=[],no=()=>{},note=(type,fn)=>(on[type]??=[]).push(fn),tab={baseURI:'http://localhost/',hidden:false,hasFocus:()=>true,addEventListener:no,removeEventListener:no};
+  const ui={innerHTML:'',classList:{add:no,remove:no},querySelector:s=>s==='.rr-show'?{insertAdjacentHTML:(where,html)=>said.push(html)}:null,querySelectorAll:()=>[],contains:()=>false,addEventListener:note};
+  const canvas={style:{},addEventListener:note,removeEventListener:no,getContext:()=>null,cloneNode:()=>canvas,replaceWith:no},aloud={textContent:''},root={style:{setProperty:no},replaceChildren:no,querySelector:s=>({canvas,'.rr-aloud':aloud})[s]||ui};
+  let next,now=0,timers=[],beat;const fake=(on,name,value)=>{was[name]=[on,Object.getOwnPropertyDescriptor(on,name)];Object.defineProperty(on,name,{value,configurable:true,writable:true});};
+  for(const [name,value] of Object.entries({window:{addEventListener:no,removeEventListener:no},document:tab,location:{search:''},localStorage:{getItem:k=>kept[k]??null,setItem:(k,v)=>{kept[k]=v;}},setInterval:(f,every)=>{timers.push(f);beat=every;return f;},clearInterval:f=>{timers=timers.filter(g=>g!==f);},
+    matchMedia:()=>({matches:touch}),requestAnimationFrame:f=>{next=f;},cancelAnimationFrame:no}))fake(globalThis,name,value);
   fake(globalThis.navigator,'getGamepads',()=>pads);
-  const say=console.error;console.error=no;const stop=mount(root,'/audio/');console.error=say;
-  const wait=()=>{for(let i=0;i<4;i++)next(now+=500);},fire=(type,target)=>{for(const f of on[type])f({target});wait();};wait();
-  return {html:()=>ui.innerHTML,click:(action,value)=>fire('click',{closest:()=>({dataset:{action,value}})}),pick:(slot,value)=>fire('change',{dataset:{slot},value}),
+  const say=console.error;console.error=no;const stop=mount(root,'/audio/','',make);console.error=say;
+  const wait=()=>{for(let i=0;i<4;i++)next(now+=500);},fire=(type,target)=>{for(const f of [...on[type]])f({target});wait();};wait();
+  return {tab,said,aloud:()=>aloud.textContent,lose:()=>fire('webglcontextlost'),html:()=>ui.innerHTML,watched:()=>timers.length,beat:()=>beat,tick(){for(const f of [...timers])f();},click:(action,value,more)=>fire('click',{closest:()=>({dataset:{action,value,...more}})}),pick:(slot,value)=>fire('change',{dataset:{slot},value}),
     seats:()=>[...ui.innerHTML.matchAll(/data-slot="\d">([^]*?)<\/select>/g)].map(m=>m[1].match(/value="(\w+)" selected/)?.[1]||'gone'),
     press(i,button){pads[i].buttons[button]={value:1,pressed:true};wait();pads[i].buttons[button]={value:0,pressed:false};wait();},
-    close(){stop();for(const [name,[on,old]] of Object.entries(was))if(old)Object.defineProperty(on,name,old);else delete on[name];}};
+    close(){stop();for(const f of [...timers])f();for(const [name,[on,old]] of Object.entries(was))if(old)Object.defineProperty(on,name,old);else delete on[name];}};
 }
 const controller=(index,id='Xbox Wireless Controller')=>({index,id,mapping:'standard',connected:true,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({value:0,pressed:false}))});
 test('a seat picked by hand stays, also when a second controller waits for one',()=>{
@@ -149,4 +160,132 @@ test('when a controller is gone, a button on another one takes its seat, as the 
     assert.deepEqual(p.seats(),['gone']);assert.match(p.html(),/press a button on the controller/);
     p.press(1,0);assert.deepEqual(p.seats(),['pad1']);pads[0]=first;p.click('mode','2 players');assert.deepEqual(p.seats(),['pad1','pad0'],'the first one is back and has the other seat');
   }finally{p.close();}
+});
+
+// ---- a slow line
+/** Stands in for the ridge. made: every one the game has built, with the line it was given. late: that is too slow for High. */
+function ridges() {
+  const made=[];
+  return {made,make(canvas,{quality,line}){
+    const one={quality,line,asks:0,late:false,gone:false,live:false,weak:false,progress:0,draw(){},wake(){},stats:()=>({}),slow:()=>{one.asks++;return one.late;},dispose(){one.gone=true;}};
+    one.ready=new Promise((yes,no)=>{one.finish=()=>{one.live=true;one.progress=1;yes();};one.fail=()=>no(new Error('The line is dead'));});one.ready.catch(()=>{});
+    made.push(one);return one;
+  }};
+}
+const soon=()=>new Promise(done=>setTimeout(done)),repaint=p=>p.click('level','Hard');
+test('on a slow line the game goes to Balanced by itself and says so',()=>{
+  const {made,make}=ridges(),p=page([],{make});let stopped=0;
+  try{
+    assert.equal(made[0].quality,'high');p.tick();assert.equal(made.length,1,'a good line');assert.equal(p.beat(),500,'a look that comes after more than 1.5 s means that the computer was busy');assert.doesNotMatch(p.html(),/Slow connection/);
+    p.click('start');assert.match(p.html(),/Starting soon/);
+    made[0].progress=.3;made[0].late=true;p.tick();assert.deepEqual(made.map(m=>[m.quality,m.gone]),[['high',true],['balanced',false]]);
+    assert.equal(p.said.length,1);assert.match(p.said[0],/^<p class="rr-note">Slow connection/);assert.match(p.aloud(),/^Slow connection.*High is in Settings/);
+    repaint(p);assert.match(p.html(),/Slow connection.*Balanced.*High is in Settings/);assert.match(p.html(),/Starting soon <span>30%/,'an early start still counts, and the bar stays where it was');
+    made[1].progress=.5;repaint(p);assert.match(p.html(),/<span>6[45]%/,'from there it goes to the end');
+    p.click('settings');assert.match(p.html(),/data-value="Balanced"[^>]*aria-pressed="true"/);assert.match(p.html(),/Your connection is slow/);p.click('back');
+    made[1].late=true;p.tick();p.tick();assert.equal(made.length,2,'once');
+    assert.ok(made[0].line);assert.equal(made[1].line,made[0].line,'what has come over the line is there for the next ridge');made[0].line.stop=()=>{stopped++;};
+  }finally{p.close();}
+  assert.equal(made[1].gone,true);assert.equal(stopped,1,'nothing keeps coming after the end');assert.equal(p.watched(),0,'and nobody watches the line');
+});
+test('whoever has picked High keeps High on any line',async()=>{
+  const try3=p=>{for(let i=0;i<3;i++)p.tick();};
+  // On an earlier visit.
+  const old=ridges(),p=page([],{kept:{'ridge-quality':'high'},make:old.make});
+  try{old.made[0].late=true;try3(p);assert.equal(old.made.length,1);}finally{p.close();}
+  // Just now, although it was High all the time.
+  const now=ridges(),q=page([],{make:now.make});
+  try{q.click('settings');q.click('quality','High');q.click('back');now.made[0].late=true;try3(q);assert.equal(now.made.length,1);}finally{q.close();}
+  // After the game had changed to Balanced.
+  const kept={},back=ridges(),r=page([],{kept,make:back.make});
+  try{
+    back.made[0].progress=.3;back.made[0].late=true;r.tick();r.click('settings');r.click('quality','High');r.click('back');assert.deepEqual(back.made.map(m=>m.quality),['high','balanced','high']);
+    assert.match(r.html(),/<span>0%/,'what somebody picks loads from the start');
+    assert.equal(kept['ridge-quality'],'high','also for whoever leaves before it has loaded');
+    assert.doesNotMatch(r.html(),/Slow connection/);assert.equal(r.aloud(),'');back.made[2].late=true;try3(r);assert.equal(back.made.length,3);
+    back.made[2].finish();await soon();r.tick();assert.equal(kept['ridge-quality'],'high');assert.equal(r.watched(),0,'nobody watches the line any more');
+  }finally{r.close();}
+});
+test('what was loading when somebody picked the other level is not kept in place of the pick',async()=>{
+  for(const touch of [false,true]){
+    const kept={},{made,make}=ridges(),p=page([],{kept,make,touch});
+    try{
+      if(!touch){made[0].late=true;p.tick();}
+      p.click('settings');p.click('quality','High');made.at(-1).finish();await soon();
+      assert.equal(kept['ridge-quality'],touch?undefined:'high','Balanced got ready under the open card');
+      p.click('back');assert.equal(made.at(-1).quality,'high');made.at(-1).finish();await soon();assert.equal(kept['ridge-quality'],'high');
+    }finally{p.close();}
+  }
+});
+test('on a phone High is kept only once it has loaded, for it may be too much; Balanced is kept at once',async()=>{
+  const kept={},{made,make}=ridges(),p=page([],{kept,make,touch:true}),pick=level=>{p.click('settings');p.click('quality',level);p.click('back');};
+  try{
+    assert.equal(made[0].quality,'balanced');pick('High');assert.equal(made[1].quality,'high');assert.equal(kept['ridge-quality'],undefined);made[1].finish();await soon();assert.equal(kept['ridge-quality'],'high');
+    pick('Balanced');assert.equal(kept['ridge-quality'],'balanced');pick('High');assert.equal(kept['ridge-quality'],'balanced');
+  }finally{p.close();}
+  // High, then Balanced and High again on the open card: no new ridge is built for that, and it is High that counts. The second time it gets ready between the two.
+  for(const between of [false,true]){
+    const phone={},on=ridges(),r=page([],{kept:phone,make:on.make,touch:true});
+    try{
+      r.click('settings');r.click('quality','High');r.click('back');if(!between){on.made[1].finish();await soon();}
+      r.click('settings');r.click('quality','Balanced');if(between){on.made[1].finish();await soon();}assert.equal(phone['ridge-quality'],'balanced');
+      r.click('quality','High');r.click('back');assert.equal(on.made.length,2);assert.equal(phone['ridge-quality'],'high',between?'ready between the two':'ready before');
+    }finally{r.close();}
+  }
+  // Nor may it come back on a computer whose player had picked Balanced, perhaps because of that.
+  const old={'ridge-quality':'balanced'},big=ridges(),q=page([],{kept:old,make:big.make});
+  try{q.click('settings');q.click('quality','High');q.click('back');assert.equal(big.made[1].quality,'high');assert.equal(old['ridge-quality'],'balanced');big.made[1].finish();await soon();assert.equal(old['ridge-quality'],'high');}finally{q.close();}
+});
+test('who picked High and got Balanced because the graphics broke down is not told of a slow line',()=>{
+  const {made,make}=ridges(),p=page([],{make});
+  try{
+    made[0].late=true;p.tick();p.click('settings');p.click('quality','High');p.click('back');p.lose();assert.equal(made.at(-1).quality,'high');p.lose();
+    assert.equal(made.at(-1).quality,'balanced');assert.doesNotMatch(p.html(),/Slow connection/);assert.equal(p.said.length,1);
+  }finally{p.close();}
+});
+test('after a failure every file is asked for anew, and otherwise what has come stays',async()=>{
+  const say=console.error;console.error=()=>{};
+  // Try again, and another level.
+  for(const again of [p=>p.click('start'),p=>{p.click('settings');p.click('quality','Balanced');p.click('back');}]){
+    const {made,make}=ridges(),p=page([],{make});let stopped=0;
+    try{
+      made[0].line.stop=()=>{stopped++;};made[0].fail();await soon();assert.match(p.html(),/Try again/);assert.equal(stopped,0);again(p);
+      assert.equal(made.length,2);assert.notEqual(made[1].line,made[0].line);assert.equal(stopped,1);assert.doesNotMatch(p.html(),/Try again/);
+      p.click('settings');p.click('quality',made[1].quality==='high'?'Balanced':'High');p.click('back');assert.equal(made.length,3);assert.equal(made[2].line,made[1].line);
+      p.lose();assert.equal(made.length,4);assert.equal(made[3].line,made[1].line);
+    }finally{p.close();}
+  }
+  console.error=say;
+});
+test('the level does not change under somebody who is just looking at the settings, and not after the line has broken',async()=>{
+  const kept={},{made,make}=ridges(),p=page([],{kept,make});
+  try{
+    p.click('settings');const {asks}=made[0];made[0].late=true;p.tick();assert.equal(made.length,1);assert.equal(made[0].asks,asks+1,'but the line is still measured');p.click('back');p.tick();assert.deepEqual(made.map(m=>m.quality),['high','balanced']);
+    made[1].finish();await soon();assert.match(p.html(),/Start race/);assert.match(p.html(),/Slow connection/);assert.equal(kept['ridge-quality'],undefined,'nobody has picked it');
+  }finally{p.close();}
+  const dead=ridges(),q=page([],{make:dead.make}),say=console.error;console.error=()=>{};
+  try{dead.made[0].fail();await soon();assert.match(q.html(),/did not finish loading/);dead.made[0].late=true;q.tick();assert.equal(dead.made.length,1);assert.match(q.html(),/did not finish loading/);}
+  finally{console.error=say;q.close();}
+});
+test('after a race nobody needs to be told of the slow line any more',async()=>{
+  const {made,make}=ridges(),p=page([],{make});
+  try{
+    made[0].late=true;p.tick();made[1].finish();await soon();repaint(p);assert.match(p.html(),/Slow connection/);
+    // End this race? Yes: the second press comes late enough.
+    p.click('start');p.click('pause');p.click('menu','',{sure:-1e9});assert.match(p.html(),/Start race/);assert.doesNotMatch(p.html(),/Slow connection/);
+  }finally{p.close();}
+  // The race started by itself, in a tab that nobody saw.
+  const early=ridges(),q=page([],{make:early.make});
+  try{
+    q.click('start');q.tab.hidden=true;early.made[0].late=true;q.tick();early.made[1].finish();await soon();q.tab.hidden=false;
+    q.click('menu','',{sure:-1e9});assert.match(q.html(),/Start race/);assert.match(q.html(),/Slow connection/);
+    q.click('start');q.click('pause');q.click('menu','',{sure:-1e9});assert.doesNotMatch(q.html(),/Slow connection/);
+  }finally{q.close();}
+});
+test('for a week after a slow visit the game starts on Balanced, unless somebody has picked High',()=>{
+  const kept={},first=ridges(),p=page([],{kept,make:first.make});try{first.made[0].late=true;p.tick();}finally{p.close();}
+  const start=more=>{const {made,make}=ridges(),q=page([],{kept:{...kept,...more},make});try{return [made[0].quality,/Slow connection/.test(q.html())];}finally{q.close();}};
+  assert.deepEqual(start({}),['balanced',true]);assert.deepEqual(start({'ridge-quality':'high'}),['high',false]);
+  for(const [days,level] of [[1,'balanced'],[6.9,'balanced'],[7.1,'high'],[-8,'high']])assert.deepEqual(start({'ridge-slow':String(Date.now()-days*864e5)}),[level,level==='balanced'],days+' days ago');
+  assert.deepEqual(start({'ridge-slow':'nonsense'}),['high',false]);
 });

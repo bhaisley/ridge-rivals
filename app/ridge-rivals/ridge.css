@@ -52,6 +52,8 @@
 .rr-show{position:absolute;bottom:3%;right:3%;display:flex;gap:8px}
 .rr .rr-pups{background:var(--plate);display:flex;align-items:center;white-space:nowrap}
 .rr-pups svg{height:19px;color:var(--gold);margin-right:9px}
+/* What the game has decided by itself, above these buttons, where it moves nothing. */
+.rr .rr-note{position:absolute;right:0;bottom:calc(100% + 8px);width:max-content;max-width:280px;margin:0;padding:9px 13px;border-radius:5px;background:var(--plate)}
 /* One card for each player: buttons, way to ride, best run. */
 .rr-binding{margin-top:10px;padding:9px 12px 10px;border-radius:8px;background:#0c2a42cc;box-shadow:inset 3px 0 0 var(--accent)}
 .rr-binding>div:first-child{display:flex;align-items:center;gap:8px;margin-bottom:7px}
@@ -312,6 +314,7 @@
  .rr-course{margin-bottom:6px}.rr-course span{font-size:10px}
  .rr-show{left:8px;right:auto;bottom:auto;top:6px;flex-direction:column;align-items:start;gap:4px}
  .rr .rr-show .rr-pups{font-size:11px;padding:6px 9px}
+ .rr .rr-note{left:0;right:auto;top:calc(100% + 4px);bottom:auto;max-width:200px;padding:6px 9px;font-size:12px}
  .rr-setup .rr-go{position:sticky;z-index:1;bottom:0}
  .rr-studio{width:min(430px,98%);gap:4px;flex-wrap:wrap;justify-content:center;padding:6px}
  .rr-studio button{padding:9px 5px;font-size:12px}.rr-studio .rr-options{flex:none;gap:4px}
@@ -377,6 +380,7 @@
  .rr-choose,.rr-setup .rr-row{margin-top:4px}
  .rr-show{bottom:6px;right:6px;top:auto;left:auto;flex-direction:row}
  .rr .rr-show button{font-size:12px;padding:7px}
+ .rr .rr-note{left:auto;right:0;top:auto;bottom:calc(100% + 6px);max-width:min(280px,100vw - 372px)}
  .rr-pet-view{width:auto;max-width:98%;padding:5px 9px;display:flex;align-items:center;gap:9px;white-space:nowrap;bottom:1%}
  .rr .rr-pet-view h2{font-size:16px}
  .rr-pet-view p{display:none}
@@ -401,6 +405,10 @@
  .rr-split .rr-song span,.rr-solo .rr-song span{display:none}
  .rr-split .rr-side{width:13.8em}.rr-split .rr-side small i{display:none}
 }
+/* In so narrow a window it would lie over a face or over buttons. The settings say the same. */
+@media(max-width:480px){.rr .rr-note{display:none}}
+/* For screen readers only. */
+.rr .rr-aloud{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
 @media(max-width:700px) and (orientation:landscape){.rr-split .rr-line.long em{display:none}}
 /* On a phone that lies down, help and settings are worth more than the length of the trail. */
 @media(max-height:400px) and (orientation:landscape){.rr .rr-course{display:none}}

@@ -1080,9 +1080,10 @@ function trailMap(g,w,h) {
 }
 
 export async function createTimber(kit,{only}={}) {
-  const [pack,maps,soil]=await Promise.all([kit.assets.pack('models/timber.rrm'),kit.assets.maps('textures/timber/timber',{repeat:true}),
+  // Built while the pictures are on their way.
+  const [{groups,canoes,board},maps,soil]=await Promise.all([kit.assets.pack('models/timber.rrm').then(pack=>assemble(pack,only)),kit.assets.maps('textures/timber/timber',{repeat:true}),
     kit.assets.layers('textures/ground/',terrain.LAYERS,kit.pipe.preset.texture<1?512:1024)]);
-  const M=materials(kit,maps,soil),{groups,canoes,board}=assemble(pack,only),stats={triangles:0,shadows:0,meshes:0},boats=[];
+  const M=materials(kit,maps,soil),stats={triangles:0,shadows:0,meshes:0},boats=[];
   // Shapes that exist only for the sun hang in no scene; they follow the visibility of their stretch of the course.
   const cast=(geometry,by,material,parent,o)=>{if(by.size)terrain.castPieces(kit,geometry,by,{material,parent,...o});for(const ix of by.values())stats.shadows+=ix.length/3;};
   for(const g of groups){

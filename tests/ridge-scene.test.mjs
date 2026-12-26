@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFile,readdir} from 'node:fs/promises';
-import {existsSync} from 'node:fs';
+import {existsSync,statSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {advance,bank,base,center,EMPTY,FINISH,HITS,KICKS,kick,LANE,LIPS,newRun,stand,surface} from '../app/ridge-rivals/race.mjs';
-import {ground,lakeLevel,place,ramp} from '../app/ridge-rivals/course.mjs';
+import {forest} from '../app/ridge-rivals/forest.mjs';
+import {ground,lakeEdge,lakeLevel,place,ramp} from '../app/ridge-rivals/course.mjs';
 import {floor} from '../app/ridge-rivals/land.mjs';
 import {GATES} from '../app/ridge-rivals/signs.mjs';
 import {createAssets,decode} from '../app/ridge-rivals/render/assets.mjs';
+import {BYTES} from '../app/ridge-rivals/render/line.mjs';
 
 // The standalone copy keeps its published files in docs instead of public.
 const app=new URL('../app/ridge-rivals/',import.meta.url);
@@ -35,6 +37,10 @@ test('dirt kickers are drawn where wheels feel them',()=>{
       const gap=drawn(s,lane*LANE+x)-stand({s,x,air:0});assert.ok(Math.abs(gap)<.035,`metre ${s.toFixed(2)}, ${x.toFixed(2)} m across: ${gap.toFixed(3)} m apart`);
     }
   }
+});
+
+test('no tree stands in the open water of the lake',()=>{
+  for(const t of forest())if(t.x<0&&t.s>860&&t.s<1035&&lakeEdge(t.s,t.x)<1.1)assert.ok(t.y>lakeLevel()-.6,`${t.kind} at ${t.s.toFixed(0)} m, ${(-t.x).toFixed(0)} m to the left: ${(lakeLevel()-t.y).toFixed(1)} m under water`);
 });
 
 test('nobody flies into the beam of a section gate',()=>{
@@ -72,27 +78,47 @@ test('every mesh is sound',async()=>{
   }
 });
 
-test('every file the scene asks for is there, at both graphics levels',async()=>{
+test('every file the scene asks for is there, at both graphics levels, and on High, which may give way to Balanced, what both need is asked for first',async()=>{
   // Every loader asks for its files before it waits for anything. card stands in for the graphics: whatever is read from it or called on it works.
   const card=new Proxy(function(){},{get:(_,k)=>k===Symbol.toPrimitive?()=>0:k==='then'?undefined:card,apply:()=>card}),{fetch,createImageBitmap}=globalThis;
-  const loaders={land:'createLand',flora:'createFlora',mountains:'createMountains',signs:'createSigns',timber:'createTimber',life:'createLife',riders:'loadRiders',pups:'loadPups'};
+  const loaders={land:'createLand',flora:'createFlora',mountains:'createMountains',signs:'createSigns',timber:'createTimber',life:'createLife',riders:'loadRiders',pups:'loadPups'},all={},make=[];
+  for(const [name,loader] of Object.entries(loaders))make.push((await import(new URL(name+'.mjs',app)))[loader]);
   for(const [quality,scale] of [['high',1],['balanced',.5]]){
     const asked=new Set(),assets=createAssets('',{glx:card,renderer:card,scale,lanes:Infinity}),kit=new Proxy({assets,quality},{get:(o,k)=>o[k]??card});
     globalThis.createImageBitmap=()=>card;globalThis.fetch=path=>{asked.add(path);return new Promise(()=>{});};
     try{
       assets.texture('textures/sky/clouds.webp',{repeat:true});
-      for(const [name,loader] of Object.entries(loaders))(await import(new URL(name+'.mjs',app)))[loader](kit);
+      for(const load of make)load(kit);
       await new Promise(done=>setImmediate(done));
     }finally{Object.assign(globalThis,{fetch,createImageBitmap});}
     assert.ok(asked.size>100,quality+' asks for '+asked.size+' files');
     assert.equal([...asked].some(name=>name.startsWith('textures/half/')),quality==='balanced');
     for(const name of asked)assert.ok(existsSync(new URL(name,files)),name+' is missing');
+    all[quality]=[...asked];
   }
+  // The rule for slow lines counts in these bytes. After a change of the files they belong into BYTES in render/line.mjs.
+  const {high,balanced}=all,both=high.filter(name=>balanced.includes(name)),size=names=>names.reduce((n,name)=>n+statSync(new URL(name,files)).size,0);
+  for(const [name,list] of [['every',both],['high',high.filter(n=>!both.includes(n))],['balanced',balanced.filter(n=>!both.includes(n))]])
+    assert.ok(Math.abs(size(list)/BYTES[name]-1)<.01,`${name}: ${size(list)} bytes on disk, ${BYTES[name]} in the rule`);
+  assert.deepEqual(high.slice(0,both.length).sort(),both.sort());
+  assert.equal(both.filter(name=>name.endsWith('.rrm')).length,(await readdir(new URL('models/',files))).length,'every model is asked for at once');
+});
+
+test('what needs no picture is made while the pictures are on their way',async()=>{
+  // The model is here, the pictures never come. The first touch of the model, of the level of detail or of a shape is proof enough.
+  const {BufferGeometry}=await import('three'),{setAttribute}=BufferGeometry.prototype,find=()=>new Promise(()=>{});
+  try{
+    for(const [file,maker] of [['land','createLand'],['rocks','createRocks'],['timber','createTimber'],['undergrowth','createUndergrowth']]){
+      let made=false;const work=()=>{made=true;throw new Error('That will do');},model=new Proxy({},{get:(_,k)=>k==='then'?undefined:work()});BufferGeometry.prototype.setAttribute=work;
+      (await import(new URL(file+'.mjs',app)))[maker]({assets:{pack:async()=>model,maps:find,layers:find,texture:find},pipe:{preset:{texture:1,get detail(){return work();}}}}).catch(()=>{});
+      await new Promise(done=>setTimeout(done,20));assert.ok(made,file+' waits for its pictures');
+    }
+  }finally{BufferGeometry.prototype.setAttribute=setAttribute;}
 });
 
 test('the loading bar moves with every piece that arrives, and a file whose connection breaks is fetched again',async()=>{
-  const {fetch}=globalThis,asked=[],shown=[],text=c=>'"'+c.repeat(98)+'"',soon=()=>new Promise(done=>setTimeout(done,5));
-  globalThis.fetch=async path=>{let line;const body=new ReadableStream({start(c){line=c;}});asked.push({path,send:t=>line.enqueue(new TextEncoder().encode(t)),end:()=>line.close(),cut:()=>line.error(new Error('gone'))});return new Response(body,{headers:{'content-length':'100'}});};
+  const {fetch}=globalThis,asked=[],shown=[],text=c=>'"'+c.repeat(98)+'"',soon=()=>new Promise(done=>setTimeout(done,5));let headers={'content-length':'100'};
+  globalThis.fetch=async path=>{let line;const body=new ReadableStream({start(c){line=c;}});asked.push({path,send:t=>line.enqueue(new TextEncoder().encode(t)),end:()=>line.close(),cut:()=>line.error(new Error('gone'))});return new Response(body,{headers});};
   try{
     const assets=createAssets('');assets.onprogress=v=>shown.push(+v.toFixed(3));
     const a=assets.json('a.json'),b=assets.json('b.json');await soon();assert.equal(asked.length,2);
@@ -100,12 +126,14 @@ test('the loading bar moves with every piece that arrives, and a file whose conn
     asked[0].send(text('a').slice(50));asked[0].end();assert.equal(await a,'a'.repeat(98));await soon();assert.equal(shown.at(-1),.5);
     asked[1].send(text('x').slice(0,80));await soon();assert.equal(shown.at(-1),.7);asked[1].cut();
     while(asked.length<3)await soon();assert.equal(asked[2].path,'b.json');
-    asked[2].send(text('b'));await soon();asked[2].end();assert.equal(await b,'b'.repeat(98),'nothing of the broken try is left in it');await soon();
+    asked[2].send(text('b').slice(0,50));await soon();assert.equal(shown.at(-1),.625,'the new try starts from nothing');
+    asked[2].send(text('b').slice(50));await soon();asked[2].end();assert.equal(await b,'b'.repeat(98),'nothing of the broken try is left in it');await soon();
     assert.equal(shown.at(-1),1);assert.ok(Math.max(...shown)<=1);assert.deepEqual(assets.state.failed,[]);
+    headers={};const c=assets.json('c.json');await soon();asked[3].send(text('c'));await soon();assert.equal(shown.at(-1),.667);asked[3].end();await c;await soon();assert.equal(shown.at(-1),1,'a file that does not tell its length counts once it is here');
   }finally{globalThis.fetch=fetch;}
 });
 
-test('a slow line gets eight files at a time, a quick one more and more, and none is asked for after the ridge has been given up',async()=>{
+test('a slow line gets eight files at a time, a quick one more and more',async()=>{
   const {fetch}=globalThis,soon=()=>new Promise(done=>setTimeout(done,5)),names=Array.from({length:60},(_,i)=>i+'.json');let open=[],most=0,time=0;
   globalThis.fetch=(path,{signal})=>new Promise((answer,fail)=>{
     if(signal.aborted){fail(signal.reason);return;}
@@ -119,9 +147,6 @@ test('a slow line gets eight files at a time, a quick one more and more, and non
       while(open.length){time+=wait;for(const o of [...open])o.answer();await soon();}
       assert.deepEqual(await all,names);assert.ok(most>=least&&most<=limit,`${wait} ms: ${most} at once`);
     }
-    // Another choice of graphics in the middle of loading: what is on the way stops, what waits is never asked for.
-    const old=createAssets(''),jobs=names.map(n=>old.json(n));await soon();const asked=open.map(o=>o.path);old.stop();
-    assert.ok((await Promise.allSettled(jobs)).every(j=>j.status==='rejected'));assert.deepEqual(open.map(o=>o.path),asked);
   }finally{globalThis.fetch=fetch;delete performance.now;}
 });
 

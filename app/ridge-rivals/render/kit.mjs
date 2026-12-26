@@ -5,11 +5,11 @@ import {createPipeline,PRESETS} from './pipeline.mjs';
 import {createAssets} from './assets.mjs';
 export {PRESETS};
 
-export function createKit(canvas,{base='/ridge-rivals/',quality='high',reduced=false}={}) {
+export function createKit(canvas,{base='/ridge-rivals/',quality='high',reduced=false,line}={}) {
   const renderer=new T.WebGLRenderer({canvas,antialias:false,alpha:false,depth:false,stencil:false,powerPreference:'high-performance'});
   renderer.autoClear=false;renderer.outputColorSpace=T.LinearSRGBColorSpace;renderer.toneMapping=T.NoToneMapping;renderer.setPixelRatio(1);
-  const line=renderer.capabilities.getMaxAnisotropy(),pipe=createPipeline(renderer,{quality,reduced}),preset=pipe.preset;
-  const assets=createAssets(base,{anisotropy:Math.min(line,preset.aniso),scale:preset.texture,limit:quality==='high'?.5:preset.texture,renderer,glx:pipe.glx});
+  const most=renderer.capabilities.getMaxAnisotropy(),pipe=createPipeline(renderer,{quality,reduced}),preset=pipe.preset;
+  const assets=createAssets(base,{anisotropy:Math.min(most,preset.aniso),scale:preset.texture,limit:quality==='high'?.5:preset.texture,renderer,glx:pipe.glx,line});
   const {scene,surface,shadows,scatter,shared}=pipe,ticks=[],still=new T.Group();still.name='still';scene.add(still);
   // Nearly everything under here never moves. The few things that do are looked for again when a stretch gets something new.
   const loosen=g=>{

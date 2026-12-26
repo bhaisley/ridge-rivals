@@ -29,9 +29,9 @@ const FILL=[1.36,1.40,1.46];
 // Brightest cloud in the panorama, as a share of sunlight.
 const CLOUDS=.9133547;
 
-export function createView(canvas,{base:root='/ridge-rivals/',quality='high'}={}) {
+export function createView(canvas,{base:root='/ridge-rivals/',quality='high',line}={}) {
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const kit=createKit(canvas,{base:root,quality,reduced}),{pipe,renderer}=kit,{frame,sky}=pipe;
+  const kit=createKit(canvas,{base:root,quality,reduced,line}),{pipe,renderer}=kit,{frame,sky}=pipe;
   const cameras=[0,1].map(()=>new T.PerspectiveCamera(56,1,.08,14000));
   const anchor=vec(),aim=vec(),temp=vec(),last=[vec(),vec()],focus=[vec(),vec()],wake=[[0,-999,0,0],[0,-999,0,0]];
   const light={},props=[],models={},dogs=[],push=[0,0];
@@ -242,6 +242,8 @@ export function createView(canvas,{base:root='/ridge-rivals/',quality='high'}={}
     wake(){still=0;},
     /** True while frames can be drawn. */
     get live(){return open&&!gone;},get weak(){return pace.weak;},
+    /** The line is too slow for High. Asked every half second while it loads. */
+    slow:()=>kit.assets.slow(),
     get progress(){return progress;},set onprogress(f){onprogress=f;},
     stats(){
       const {render,memory}=renderer.info;

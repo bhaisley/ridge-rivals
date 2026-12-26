@@ -350,10 +350,11 @@ const laid=detail=>known?.detail===detail?known:known={detail,...lie(detail)};
 export const ledges=(detail=1)=>laid(detail).shelves;
 
 export async function createRocks(kit) {
-  const [M,{meshes}]=await Promise.all([rockMaterials(kit),kit.assets.pack('models/rocks.rrm')]);
+  // The stones find their places while the pictures are on their way.
+  const [M,[{meshes},{stones}]]=await Promise.all([rockMaterials(kit),kit.assets.pack('models/rocks.rrm').then(pack=>[pack,laid(kit.pipe.preset.detail)])]);
   for(let i=0;i<3;i++){meshes['river_a_'+i]=rounded(meshes['boulder_b_'+i]);meshes['river_b_'+i]=rounded(meshes['boulder_e_'+i]);}
   for(let i=0;i<2;i++)meshes['cobble_a_'+i]=bedded(meshes['cobble_a_'+i],SINK+.004,.045);
-  const {stones}=laid(kit.pipe.preset.detail);let count=0;
+  let count=0;
   for(const [kind,items] of Object.entries(stones)){
     const [to,cast,first=0]=/cliff/.test(kind)?[[14,60,430],[1,1,2,2]]:/cobble/.test(kind)?[[6,34],[1,null,null,null]]:/log|stump/.test(kind)?[[26,150],[2,2,null,null],1]:/root/.test(kind)?[[14,36,170],[1,2,2,null]]:/river/.test(kind)?[[28,135],[2,2,null,null],1]:[[12,34,135],[1,1,2,null]];count+=items.length;
     kit.scatter.add({name:kind,lods:to.map((t,i)=>({geometry:meshes[kind+'_'+(i+first)],material:/log|stump|root/.test(kind)?M.wood:M.rock,to:t})),items,sized:!/cliff/.test(kind),cast});

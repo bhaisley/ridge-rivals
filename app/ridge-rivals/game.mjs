@@ -2,6 +2,7 @@ import {RIDERS,LIPS,FINALE,FINISH,LEAD,EMPTY,clamp,advance,between,cpu,standings
 import {TRICKS,STYLES,COMBOS,GRADES,CHAIN,TOP,BACK,FRONT,TURN,factor,grade,named,near,parts,perform,tally,trick} from './tricks.mjs';
 import {createControls,devices} from './controls.mjs';
 import {createView} from './view.mjs';
+import {createLine} from './render/line.mjs';
 import {createRhythm} from './pace.mjs';
 import {createAudio,createRumble,TRACKS} from './audio.mjs';
 
@@ -470,7 +471,7 @@ export function createDisplay(ui,race) {
     if(!halves.length)return;
     const {view,countdown,hold,clock,riders}=race,tenth=Math.floor(clock*10);
     if(clockText.value!==tenth){clockText.value=tenth;write(clockText,(tenth/10).toFixed(1));}
-    const start=!view.live?view.progress<1?Math.floor(view.progress*100)+'%':'…':countdown>0||hold?String(Math.ceil(countdown||hold)):clock<.7?'GO!':'';
+    const start=!view.live?view.progress<1?race.loading():'…':countdown>0||hold?String(Math.ceil(countdown||hold)):clock<.7?'GO!':'';
     for(const h of halves)half(h,riders[h.i],now,start);
     board(now);
   }
@@ -491,9 +492,11 @@ export function remember(result,best,ridden) {
   return result;
 }
 
-export function mount(root, audioBase, home='') {
-  root.innerHTML='<canvas aria-label="Mountain bike race on Corgi Ridge"></canvas><section class="rr-ui"></section>';
-  const ui=root.querySelector('.rr-ui');let canvas=root.querySelector('canvas');
+/** make builds the ridge (createView, see view.mjs). The tests put something simpler there. */
+export function mount(root, audioBase, home='', make=createView) {
+  root.innerHTML='<canvas aria-label="Mountain bike race on Corgi Ridge"></canvas><section class="rr-ui"></section><p class="rr-aloud" role="status"></p>';
+  // aloud: a screen reader reads out what changes in there. A line that is only just put on the page it may miss.
+  const ui=root.querySelector('.rr-ui'),aloud=root.querySelector('.rr-aloud');let canvas=root.querySelector('canvas');
   const artwork=new URL('../art/',new URL(audioBase,document.baseURI));
   const portraits=new URL('riders.webp',artwork).href;
   const cover=new URL('corgi-ridge.webp',artwork).href;
@@ -525,9 +528,14 @@ export function mount(root, audioBase, home='') {
   }
   audio.levels(cfg.effects,cfg.music);
   try{audio.selectTrack(Number(localStorage.getItem('ridge-track')||0));}catch{}
-  // chosen: the player picked the graphics level. It is kept once the ridge has loaded with it, so one that is too much for the device does not come back.
-  let chosen=false;
+  // chosen: the player picked the graphics level. bold: the game starts with High here anyway.
+  let chosen=false;const keep=level=>{try{localStorage.setItem('ridge-quality',level);}catch{}};
   try{const q=localStorage.getItem('ridge-quality');if(q==='high'||q==='balanced'){cfg.quality=q;chosen=true;}}catch{}
+  const bold=cfg.quality==='high';
+  // slow: the line was too slow for High (2: nobody needs to be told any more). That holds for a week: Balanced is in the browser's
+  // memory then, while every new try with High takes nine seconds and up to 8 MB for nothing.
+  let slow=0;
+  if(!chosen&&cfg.quality==='high'&&Math.abs(Date.now()-load('ridge-slow',0))<7*864e5){cfg.quality='balanced';slow=1;}
   const song=()=>TRACKS[audio.trackIndex()];
   // The screen has no buttons for Racer.
   const way=i=>cfg.ids[i]==='touch'&&cfg.styles[i]==='Racer'?'Manual':cfg.styles[i];
@@ -547,8 +555,9 @@ export function mount(root, audioBase, home='') {
   // then begins as soon as everything is there.
   // failed: what went wrong, in words for the player. made: the graphics
   // level the ridge was built for. lost: when the graphics last went away.
+  // from: where the loading bar stood when the level changed by itself. It goes on from there.
   const idle={live:false,progress:0,draw(){},stats:()=>({}),dispose(){}};
-  let view=idle,loaded=false,failed='',eager=false,losses=0,lost=-1e9,made='';
+  let view=idle,loaded=false,failed='',eager=false,losses=0,lost=-1e9,made='',from=0,line=createLine();
   // quiet: until then no button leaves the results. Somebody may still be hammering for a last trick.
   // hold: counts left before the race goes on after a pause, so that everybody finds the buttons again.
   const COUNT=.6;let hold=0;
@@ -558,7 +567,7 @@ export function mount(root, audioBase, home='') {
   const solo=()=>cfg.mode==='Solo',running=()=>phase==='countdown'||phase==='race';
   const slots=()=>solo()?[0]:[0,1];
   const choices=()=>[...devices(),{id:'touch',label:'Touch'}];
-  const percent=()=>Math.floor(view.progress*100)+'%';
+  const done=()=>from+(1-from)*view.progress,percent=()=>Math.floor(done()*100)+'%';
   const startLabel=()=>failed?'Try again <span>↻</span>':loaded?'Start race <span>➜</span>':(eager?'Starting soon':'Loading the ridge')+' <span>'+percent()+'</span>';
   const waiting=()=>failed?`<div class="rr-wait"><p>${failed}</p>${action('start',startLabel(),'rr-go')}</div>`:
     '<p class="rr-wait rr-loading">Loading the ridge <span>'+percent()+'</span></p>';
@@ -569,7 +578,7 @@ export function mount(root, audioBase, home='') {
   const keys=i=>{const b=BUTTONS[kind(i)];return way(i)==='Racer'?{...b,...b.racer}:b;};
   const rider=i=>phase==='paused'?riders[i].name:i?RIDERS.find(n=>n!==first()):first();
   const display=createDisplay(ui,{
-    get riders(){return riders;},get runs(){return runs;},get run(){return run;},get clock(){return clock;},get countdown(){return countdown;},get hold(){return hold;},get view(){return view;},
+    get riders(){return riders;},get runs(){return runs;},get run(){return run;},get clock(){return clock;},get countdown(){return countdown;},get hold(){return hold;},get view(){return view;},loading:()=>percent(),
     get goal(){return cfg.goal;},get solo(){return solo();},get slots(){return slots();},get best(){return best;},get song(){return song().name+' · '+song().genre;},
     keys,star:i=>audio.star(i),touch:i=>cfg.ids[i]==='touch',pupil:i=>[i,kind(i),way(i)].join()
   });
@@ -591,8 +600,10 @@ export function mount(root, audioBase, home='') {
     ${['effects','music'].map(key=>`<label class="rr-slider"><span>${key==='music'?'Music • '+song().name:'Bike & effects'}</span><output>${Math.round(cfg[key]*100)}%</output>
     <input aria-label="${key}" type="range" data-level="${key}" min="0" max="100" value="${Math.round(cfg[key]*100)}"></label>`).join('')}
     <h3>Graphics</h3>${options('quality',['High','Balanced'],cfg.quality==='high'?'High':'Balanced')}
-    <p>High adds softer shadows, reflections and finer detail. Balanced keeps the race smooth on slower devices and loads half as much. A change takes a few seconds.</p></div></div>`;
+    <p>${slow?'Your connection is slow. Balanced loads half as much, so the game starts sooner. High adds softer shadows, reflections and finer detail. It takes longer to load.':
+      'High adds softer shadows, reflections and finer detail. Balanced keeps the race smooth on slower devices and loads half as much. A change loads the ridge again.'}</p></div></div>`;
   const guide=()=>`<h2>How to play</h2>${options('page',PAGES,page)}<div class="rr-page">${GUIDE[page](columns(touch,devices().slice(2).map(d=>d.label))).map(block=>`<div>${block}</div>`).join('')}</div>`;
+  const SLOW='Slow connection: the graphics are on Balanced. High is in Settings.',note=()=>slow===1&&!chosen&&made==='balanced'?`<p class="rr-note">${SLOW}</p>`:'';
   function lobby(){
     const lone=missing(),warning=lone!==undefined?`<p class="rr-warning">${rider(lone)}: press a button on the controller, or choose another input.</p>`:'';
     const choose=(label,...of)=>`<div class="rr-choose"><small>${label}</small>${options(...of)}</div>`;
@@ -607,7 +618,7 @@ export function mount(root, audioBase, home='') {
       ${action('start',startLabel(),loaded||failed?'rr-go':'rr-go rr-loading')}
       <div class="rr-row">${action('guide','How to play')}${action('settings','Settings')}</div>
       ${home?`<a class="rr-back" href="${home}">← Back to games</a>`:''}
-      </div><div class="rr-show">${action('garage','Riders & bikes','rr-pups')}${action('pups',paw+' Meet the pups','rr-pups')}</div></div>`;
+      </div><div class="rr-show">${note()}${action('garage','Riders & bikes','rr-pups')}${action('pups',paw+' Meet the pups','rr-pups')}</div></div>`;
   }
   const dialog=(html,cls='')=>`<div class="rr-dim"><div class="rr-card ${cls}" role="dialog">${html}</div></div>`;
   // Names a control, so the keyboard finds it again after everything is
@@ -634,7 +645,7 @@ export function mount(root, audioBase, home='') {
     const cap=' '+caps(BUTTONS[kind(i)][overlay?'leave':'jump'])+' ',arrow=go.querySelector('span');if(arrow)arrow.insertAdjacentHTML('beforebegin',cap);else go.insertAdjacentHTML('beforeend',cap);
   }
   // The loading bar, after every step and every repaint.
-  const fill=()=>{for(const bar of ui.querySelectorAll('.rr-loading')){bar.style.setProperty('--done',view.progress*100+'%');bar.querySelector('span').textContent=percent();}};
+  const fill=()=>{for(const bar of ui.querySelectorAll('.rr-loading')){bar.style.setProperty('--done',done()*100+'%');bar.querySelector('span').textContent=percent();}};
   function render(){
     // Behind the title nothing is drawn, so nothing old may show through.
     display.clear();canvas.style.visibility=phase==='lobby'&&!overlay?'hidden':'';
@@ -663,7 +674,11 @@ export function mount(root, audioBase, home='') {
     else if(id==='detail')detail=value;
     else if(['mode','rider','level','goal'].includes(id)){cfg[id]=value;settle();if(id==='mode'){for(const d of spare)met.delete(d);spare.clear();}}
     else if(id==='way'){cfg.styles[player]=value;settle();}
-    else if(id==='quality'){cfg.quality=value.toLowerCase();chosen=true;} // built when the card closes
+    else if(id==='quality'){
+      // Built when the card closes. A pick is kept at once, for whoever leaves before the ridge has loaded. Only High on a device that
+      // starts with Balanced has to load first, unless it stands already: one that is too much for it must not come back.
+      cfg.quality=value.toLowerCase();chosen=true;if(bold||cfg.quality==='balanced'||loaded&&made===cfg.quality)keep(cfg.quality);
+    }
     else if(id==='pause')return pause();
     else if(failed&&(id==='resume'||id==='start'&&phase==='lobby')){losses=0;renew();build();}
     else if(id==='resume') {
@@ -686,7 +701,7 @@ export function mount(root, audioBase, home='') {
         } else {phase='lobby';paint();}
         return;
       }
-      if(id==='start'){runs=[];told=0;run=1;riders=fresh();}
+      if(id==='start'){runs=[];told=0;run=1;riders=fresh();if(slow&&!document.hidden)slow=2;}
       eased=false;
       if(!eager)reset(); // a pedal held since an early start keeps counting
       phase='countdown';clock=0;rest=0;acc=0;countdown=3;
@@ -883,12 +898,14 @@ export function mount(root, audioBase, home='') {
   // A fresh canvas for a fresh ridge. The match lives in plain numbers and
   // carries on where it was.
   function renew(){
-    const old=view,next=canvas.cloneNode(false);view=idle;loaded=false;failed='';old.dispose();canvas.replaceWith(next);canvas=next;
+    // Whatever was wrong with the files, now they are asked for anew.
+    if(failed){line.stop();line=createLine();}
+    const old=view,next=canvas.cloneNode(false);view=idle;loaded=false;failed='';from=0;old.dispose();canvas.replaceWith(next);canvas=next;
   }
   const fail=text=>{failed=text;if(running())pause();else if(clear())paint();};
   function build(tries=0){
-    loaded=false;canvas.style.opacity='0';made=cfg.quality;let mine;const seen=canvas;
-    try{mine=createView(canvas,{base:new URL('../',artwork).href,quality:cfg.quality});}
+    loaded=false;canvas.style.opacity='0';aloud.textContent='';made=cfg.quality;let mine;const seen=canvas;
+    try{mine=make(canvas,{base:new URL('../',artwork).href,quality:cfg.quality,line});}
     catch(error){
       // Right after a crash browsers refuse to start 3D graphics for a moment, also on a page that was loaded again.
       if(window.WebGL2RenderingContext&&tries<(losses?4:3))setTimeout(()=>{if(!clean.signal.aborted&&canvas===seen)build(tries+1);},700*2**tries);
@@ -897,9 +914,17 @@ export function mount(root, audioBase, home='') {
     }
     view=mine;const current=()=>view===mine&&!clean.signal.aborted;
     mine.onprogress=()=>{if(current())fill();};
+    // High would take too long on this line: the rest comes as Balanced, unless somebody picked High or is just choosing.
+    // Nothing on the page is drawn anew, so no press gets lost.
+    const watch=setInterval(()=>{
+      if(!current()||loaded||failed)clearInterval(watch);
+      else if(mine.slow()&&cfg.quality==='high'&&!chosen&&overlay!=='settings'){
+        const was=done();cfg.quality='balanced';slow=1;save('ridge-slow',Date.now());renew();from=was;build();ui.querySelector('.rr-show')?.insertAdjacentHTML('afterbegin',note());aloud.textContent=SLOW;
+      }
+    },500);
     mine.ready.then(()=>{
       if(!current())return;
-      if(chosen)try{localStorage.setItem('ridge-quality',made);}catch{}
+      if(chosen&&made===cfg.quality)keep(made); // not while the card is open and the other level has been picked there
       loaded=true;canvas.style.opacity='';const go=eager&&phase==='lobby'&&!overlay,bar=ui.querySelector('.rr-setup .rr-loading');
       if(go){doAction('start');if(document.hidden||!document.hasFocus())pause();}
       else if(bar){bar.innerHTML=startLabel();bar.classList.remove('rr-loading');name();}
@@ -928,5 +953,5 @@ export function mount(root, audioBase, home='') {
   });
   build();paint();raf=requestAnimationFrame(loop);
   printed.then(()=>{if(!clean.signal.aborted&&!running())paint();});
-  return ()=>{cancelAnimationFrame(raf);clean.abort();light(false);controls.dispose();audio.dispose();view.dispose();delete root.snapshot;root.replaceChildren();};
+  return ()=>{cancelAnimationFrame(raf);clean.abort();light(false);controls.dispose();audio.dispose();view.dispose();line.stop();delete root.snapshot;root.replaceChildren();};
 }

@@ -364,8 +364,8 @@ export function sow(meshes,detail=1) {
 }
 
 export async function createUndergrowth(kit) {
-  const [material,plants]=await Promise.all([plantMaterial(kit),kit.assets.pack('models/plants.rrm')]);
-  const sown=sow(plants.meshes,kit.pipe.preset.detail);let count=0;
+  // Sowing takes a moment and needs no picture, so it is done while those are on their way.
+  const [material,[plants,sown]]=await Promise.all([plantMaterial(kit),kit.assets.pack('models/plants.rrm').then(p=>[p,sow(p.meshes,kit.pipe.preset.detail)])]);let count=0;
   for(const [name,[to,cast]] of Object.entries(SEEN)) {
     const items=sown[name],lods=to.map((to,i)=>({geometry:plants.meshes[name+'_'+i],material,to}));
     if(!items?.length||!lods[0].geometry)continue;
