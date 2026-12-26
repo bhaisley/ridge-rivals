@@ -52,8 +52,8 @@ async function inflate(response) {
   return new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 }
 
-export function createAssets(base,{anisotropy=8,scale=1,limit=scale,renderer,glx}={}) {
-  const cache=new Map(),state={done:0,total:0,failed:[]},squeeze=glx&&createSqueeze(glx),here=new Map();let listener=null;
+export function createAssets(base,{anisotropy=8,scale=1,limit=scale,renderer,glx,lanes=8}={}) {
+  const cache=new Map(),state={done:0,total:0,failed:[]},squeeze=glx&&createSqueeze(glx),here=new Map(),queue=[],stop=new AbortController();let listener=null,free=lanes;
   // Without block compression every texture takes four times the memory.
   if(!squeeze?.usable)scale=Math.min(scale,limit);
   // A bitmap as a glx texture with all its mips, ready to pack or to join.
@@ -71,18 +71,25 @@ export function createAssets(base,{anisotropy=8,scale=1,limit=scale,renderer,glx
     if(cache.has(key))return cache.get(key);
     state.total++;
     const job=load().catch(e=>{state.failed.push(key);throw new Error('Could not load '+key+': '+(e?.message||e));}).finally(()=>{state.done++;tell();});
-    cache.set(key,job);return job;
+    cache.set(key,job);job.catch(()=>{});return job;
+  }
+  // Eight files at a time, and one more for every file that is here within two seconds. A hundred at once leave the last ones
+  // without a byte for minutes on a slow line, and the server hangs up on them.
+  async function get(path) {
+    here.set(path,0);if(free>0)free--;else await new Promise(go=>queue.push(go));
+    const asked=performance.now();
+    try{return await bring(path);}finally{for(free+=performance.now()-asked<2000?2:1;free>0&&queue.length;free--)queue.shift()();}
   }
   // One dropped request out of a hundred must not end the game: ask again after .5, 1.5 and 4.5 seconds.
-  async function get(path) {
+  async function bring(path) {
     for(let tries=0;;tries++)try{
-      here.set(path,0);const r=await fetch(url(path),{priority:'low'});
+      here.set(path,0);const r=await fetch(url(path),{priority:'low',signal:stop.signal});
       if(!r.ok)throw Object.assign(new Error('HTTP '+r.status),{final:r.status<500&&r.status!==429});
       const size=+r.headers.get('content-length')||Infinity,from=r.body.getReader(),parts=[];
       for(let got=0,p;!(p=await from.read()).done;tell()){parts.push(p.value);got+=p.value.length;here.set(path,Math.min(1,got/size));}
       here.set(path,1);return new Response(new Blob(parts),{headers:r.headers});
     }catch(error){
-      if(error.final||tries>2)throw error;
+      if(error.final||tries>2||stop.signal.aborted)throw error;
       await new Promise(done=>setTimeout(done,500*3**tries));
     }
   }
@@ -142,6 +149,6 @@ export function createAssets(base,{anisotropy=8,scale=1,limit=scale,renderer,glx
         normal?this.texture(stem+'_n.avif',{repeat,kind:xy?'normal':'plain'}):null,orm?this.texture(stem+'_m.avif',{repeat}):null]);
       return {map,...(normalMap&&{normalMap}),...(o&&{orm:o})};
     },
-    // Call when everything has loaded.
-    settle(){squeeze?.free();},packs:()=>!!squeeze?.usable};
+    // Call when everything has loaded. stop: nobody needs the rest any more, so it does not keep the line busy.
+    settle(){squeeze?.free();},stop(){stop.abort();},packs:()=>!!squeeze?.usable};
 }

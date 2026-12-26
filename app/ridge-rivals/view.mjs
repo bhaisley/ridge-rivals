@@ -39,7 +39,7 @@ export function createView(canvas,{base:root='/ridge-rivals/',quality='high'}={}
 
   kit.assets.onprogress=v=>{progress=Math.max(progress,v*.9);onprogress?.(progress);};
   async function load() {
-    // Everything is asked for at once; the slowest file sets the pace.
+    // Everything is asked for at the start; the loader lets a few files through at a time.
     const [clouds,land,flora,far,boards,timber,life,rider,pups]=await Promise.all([
       kit.assets.texture('textures/sky/clouds.webp',{repeat:true}),
       createLand(kit),createFlora(kit),createMountains(kit),createSigns(kit),createTimber(kit),createLife(kit),loadRiders(kit),loadPups(kit)]);

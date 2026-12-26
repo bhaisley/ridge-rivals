@@ -77,7 +77,7 @@ test('every file the scene asks for is there, at both graphics levels',async()=>
   const card=new Proxy(function(){},{get:(_,k)=>k===Symbol.toPrimitive?()=>0:k==='then'?undefined:card,apply:()=>card}),{fetch,createImageBitmap}=globalThis;
   const loaders={land:'createLand',flora:'createFlora',mountains:'createMountains',signs:'createSigns',timber:'createTimber',life:'createLife',riders:'loadRiders',pups:'loadPups'};
   for(const [quality,scale] of [['high',1],['balanced',.5]]){
-    const asked=new Set(),assets=createAssets('',{glx:card,renderer:card,scale}),kit=new Proxy({assets,quality},{get:(o,k)=>o[k]??card});
+    const asked=new Set(),assets=createAssets('',{glx:card,renderer:card,scale,lanes:Infinity}),kit=new Proxy({assets,quality},{get:(o,k)=>o[k]??card});
     globalThis.createImageBitmap=()=>card;globalThis.fetch=path=>{asked.add(path);return new Promise(()=>{});};
     try{
       assets.texture('textures/sky/clouds.webp',{repeat:true});
@@ -103,6 +103,26 @@ test('the loading bar moves with every piece that arrives, and a file whose conn
     asked[2].send(text('b'));await soon();asked[2].end();assert.equal(await b,'b'.repeat(98),'nothing of the broken try is left in it');await soon();
     assert.equal(shown.at(-1),1);assert.ok(Math.max(...shown)<=1);assert.deepEqual(assets.state.failed,[]);
   }finally{globalThis.fetch=fetch;}
+});
+
+test('a slow line gets eight files at a time, a quick one more and more, and none is asked for after the ridge has been given up',async()=>{
+  const {fetch}=globalThis,soon=()=>new Promise(done=>setTimeout(done,5)),names=Array.from({length:60},(_,i)=>i+'.json');let open=[],most=0,time=0;
+  globalThis.fetch=(path,{signal})=>new Promise((answer,fail)=>{
+    if(signal.aborted){fail(signal.reason);return;}
+    const one={path,answer:()=>{open=open.filter(o=>o!==one);answer(new Response(JSON.stringify(path)));}};open.push(one);most=Math.max(most,open.length);signal.addEventListener('abort',()=>fail(signal.reason));
+  });
+  performance.now=()=>time;
+  try{
+    for(const [wait,least,limit] of [[9000,8,8],[300,20,60]]){
+      most=0;const assets=createAssets(''),all=Promise.all(names.map(n=>assets.json(n)));await soon();assert.equal(open.length,8);
+      // Everything on the way is here after this time.
+      while(open.length){time+=wait;for(const o of [...open])o.answer();await soon();}
+      assert.deepEqual(await all,names);assert.ok(most>=least&&most<=limit,`${wait} ms: ${most} at once`);
+    }
+    // Another choice of graphics in the middle of loading: what is on the way stops, what waits is never asked for.
+    const old=createAssets(''),jobs=names.map(n=>old.json(n));await soon();const asked=open.map(o=>o.path);old.stop();
+    assert.ok((await Promise.allSettled(jobs)).every(j=>j.status==='rejected'));assert.deepEqual(open.map(o=>o.path),asked);
+  }finally{globalThis.fetch=fetch;delete performance.now;}
 });
 
 test('ramps, bridge and buildings are built without holes or stray corners',async()=>{

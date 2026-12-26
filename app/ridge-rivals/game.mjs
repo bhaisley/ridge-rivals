@@ -591,7 +591,7 @@ export function mount(root, audioBase, home='') {
     ${['effects','music'].map(key=>`<label class="rr-slider"><span>${key==='music'?'Music • '+song().name:'Bike & effects'}</span><output>${Math.round(cfg[key]*100)}%</output>
     <input aria-label="${key}" type="range" data-level="${key}" min="0" max="100" value="${Math.round(cfg[key]*100)}"></label>`).join('')}
     <h3>Graphics</h3>${options('quality',['High','Balanced'],cfg.quality==='high'?'High':'Balanced')}
-    <p>High adds softer shadows, reflections and finer detail. Balanced keeps the race smooth on slower devices. A change takes a few seconds.</p></div></div>`;
+    <p>High adds softer shadows, reflections and finer detail. Balanced keeps the race smooth on slower devices and loads half as much. A change takes a few seconds.</p></div></div>`;
   const guide=()=>`<h2>How to play</h2>${options('page',PAGES,page)}<div class="rr-page">${GUIDE[page](columns(touch,devices().slice(2).map(d=>d.label))).map(block=>`<div>${block}</div>`).join('')}</div>`;
   function lobby(){
     const lone=missing(),warning=lone!==undefined?`<p class="rr-warning">${rider(lone)}: press a button on the controller, or choose another input.</p>`:'';

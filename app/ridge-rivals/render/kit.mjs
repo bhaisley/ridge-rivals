@@ -43,7 +43,7 @@ export function createKit(canvas,{base='/ridge-rivals/',quality='high',reduced=f
       const c=document.createElement('canvas');c.width=size[0]??size;c.height=size[1]??size;paint(c.getContext('2d'),c.width,c.height);
       const t=new T.CanvasTexture(c);t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace;t.anisotropy=8;if(repeat)t.wrapS=t.wrapT=T.RepeatWrapping;return t;
     },
-    dispose(){for(const s of [...surface.all])s.dispose();pipe.dispose();renderer.dispose();if(!renderer.getContext().isContextLost())renderer.forceContextLoss();}
+    dispose(){assets.stop();for(const s of [...surface.all])s.dispose();pipe.dispose();renderer.dispose();if(!renderer.getContext().isContextLost())renderer.forceContextLoss();}
   };
   const chunks=[];
   return kit;
